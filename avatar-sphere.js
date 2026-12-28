@@ -1,0 +1,1426 @@
+/*!
+ * AvatarSphere 1.0.0 — 零依赖 · Canvas 2D 伪 3D 头像星球
+ * 原理：斐波那契球面布点 → 四元数姿态 → 正交投影 → 2×2 仿射切向压缩，做出"头像贴在球面上"的效果。
+ * 授权：MIT。无外部依赖，可直接 <script> 引入或作为 ESM 副作用导入。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.AvatarSphere = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const fmt = n => (n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n));
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ───────────────────────── 四元数 ───────────────────────── */
+  const qAxis = (x, y, z, a) => {
+    const s = Math.sin(a / 2);
+    return [x * s, y * s, z * s, Math.cos(a / 2)];
+  };
+  function qMul(p, q) {
+    const x = p[0], y = p[1], z = p[2], w = p[3];
+    const a = q[0], b = q[1], c = q[2], d = q[3];
+    let r = [
+      w * a + x * d + y * c - z * b,
+      w * b + y * d + z * a - x * c,
+      w * c + z * d + x * b - y * a,
+      w * d - x * a - y * b - z * c,
+    ];
+    const l = Math.hypot(r[0], r[1], r[2], r[3]) || 1;
+    return [r[0] / l, r[1] / l, r[2] / l, r[3] / l];
+  }
+  const qConj = q => [-q[0], -q[1], -q[2], q[3]];
+  const qRot = (v, q) => {
+    const x = v[0], y = v[1], z = v[2];
+    const a = q[0], b = q[1], c = q[2], d = q[3];
+    const j = 2 * (b * z - c * y), k = 2 * (c * x - a * z), l = 2 * (a * y - b * x);
+    return [x + d * j + b * l - c * k, y + d * k + c * j - a * l, z + d * l + a * k - b * j];
+  };
+  // 把单位向量 from 转到 to 所需的最小旋转
+  function axisAngle(from, to) {
+    const d = clamp(from[0] * to[0] + from[1] * to[1] + from[2] * to[2], -1, 1);
+    let ax = from[1] * to[2] - from[2] * to[1];
+    let ay = from[2] * to[0] - from[0] * to[2];
+    let az = from[0] * to[1] - from[1] * to[0];
+    const l = Math.hypot(ax, ay, az);
+    if (l < 1e-7) {
+      if (d > 0) return { axis: [0, 1, 0], angle: 0 };
+      const t = Math.abs(from[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+      ax = from[1] * t[2] - from[2] * t[1];
+      ay = from[2] * t[0] - from[0] * t[2];
+      az = from[0] * t[1] - from[1] * t[0];
+    }
+    const n = Math.hypot(ax, ay, az) || 1;
+    return { axis: [ax / n, ay / n, az / n], angle: Math.acos(d) };
+  }
+
+  /* ───────────────────────── 球面布点 ───────────────────────── */
+  function fibonacci(n) {
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      if (n === 1) { pts.push([0, 0, 1]); break; }
+      if (n === 2) {
+        const a = TAU * i / n + Math.PI / 2;
+        pts.push([0.55 * Math.sin(a), 0.55 * Math.cos(a), Math.sqrt(1 - 0.3025)]);
+        continue;
+      }
+      if (n === 3) {
+        const a = TAU * i / n;
+        pts.push([0.55 * Math.sin(a), 0.55 * Math.cos(a), Math.sqrt(1 - 0.3025)]);
+        continue;
+      }
+      const y = 1 - (2 * i + 1) / n;
+      const h = Math.sqrt(Math.max(0, 1 - y * y));
+      const a = i * Math.PI * (3 - Math.sqrt(5));
+      pts.push([h * Math.sin(a), y, h * Math.cos(a)]);
+    }
+    return pts;
+  }
+
+  /* ───────────────────────── 默认值 ───────────────────────── */
+  const LABELS = {
+    all: '全部',
+    search: '搜索名字或账号',
+    empty: '没有匹配的结果',
+    hint: '拖动旋转 · 滚轮缩放 · 点击查看',
+    visit: '打开主页',
+    save: '保存图片',
+    pause: '暂停',
+    play: '继续',
+    reset: '复位',
+    zoomIn: '放大',
+    zoomOut: '缩小',
+    people: '人',
+    interactions: '次互动',
+    cta: '查看',
+    noCors: '头像域名未开启 CORS，图片已显示但导出受限',
+  };
+
+  const LIGHT = {
+    paper: '#faf9f5',
+    ballHi: '#fdfbf4',
+    ballMid: '#ece5d5',
+    ballLo: '#d3cab6',
+    ballRim: '#bfb59f',
+    shadow: 'rgba(110,84,48,.26)',
+    shadeHi: 'rgba(255,255,255,.20)',
+    shadeLo: 'rgba(104,78,44,.30)',
+    halo: 'rgba(201,100,66,.34)',
+    halo2: 'rgba(120,140,93,.30)',
+    dot: '#c96442',
+    ring: 'rgba(255,255,255,.92)',
+    tile: '#fffdf9',
+    tileInk: '#2b2417',
+    ink: '#3d3929',
+    accent: '#c96442',
+    far: 0.10,
+    near: 1,
+    groups: ['#c96442', '#788c5d', '#8a7bc8', '#b0762e', '#4f7a86', '#9c6b7a'],
+  };
+  const DARK = {
+    paper: '#262624',
+    ballHi: '#4a4a43',
+    ballMid: '#33332f',
+    ballLo: '#232320',
+    ballRim: '#55534a',
+    shadow: 'rgba(0,0,0,.55)',
+    shadeHi: 'rgba(255,255,255,.10)',
+    shadeLo: 'rgba(0,0,0,.42)',
+    halo: 'rgba(217,119,87,.50)',
+    halo2: 'rgba(140,160,111,.38)',
+    dot: '#d97757',
+    ring: 'rgba(38,38,36,.92)',
+    tile: '#3b3b35',
+    tileInk: '#f6f2e7',
+    ink: '#f1f1ef',
+    accent: '#d97757',
+    far: 0.14,
+    near: 1,
+    groups: ['#d97757', '#8ca06f', '#a99bf0', '#d9a15f', '#79b0bd', '#c987a0'],
+  };
+
+  const DEFAULTS = {
+    items: null,
+    url: null,
+    sizeMode: 'equal',        // equal | weight
+    ringMode: 'group',        // none | group | value
+    ringThreshold: 0,         // ringMode=value 时，超过该值的头像加主色环
+    emphasis: true,           // 高权重头像优先落在正面格位
+    autoRotate: true,
+    sweep: 0.1,               // 自动滚转角速度（rad/s）
+    zoom: 1,
+    minZoom: 0.62,
+    maxZoom: 3.6,
+    theme: 'light',           // light | dark
+    maxItems: 2500,
+    groupColors: null,
+    groupLabels: null,
+    labels: null,
+    chrome: { search: true, dock: true, detail: true, hint: true },
+    onSelect: null,
+    onHover: null,
+    onReady: null,
+    onFilter: null,
+  };
+
+  const CHROME_DEFAULT = { search: true, dock: true, detail: true, hint: true };
+
+  /* ───────────────────────── 头像精灵 ───────────────────────── */
+  function hash(str) {
+    let h = 5381;
+    for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
+    return h;
+  }
+  function initials(name) {
+    const s = String(name || '?').trim();
+    if (!s) return '?';
+    const m = s.replace(/^@/, '');
+    if (/[\u4e00-\u9fa5]/.test(m)) return m.slice(-2);
+    const parts = m.split(/[\s_\-.]+/).filter(Boolean);
+    if (parts.length > 1) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return m.slice(0, 2).toUpperCase();
+  }
+  const hex2rgb = (h) => {
+    let s = String(h).trim().replace('#', '');
+    if (s.length === 3) s = s.split('').map((c) => c + c).join('');
+    const n = parseInt(s, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  // 把组色按 t 混进底色，得到低饱和的"淡彩纸片"色，避免整球变成糖果色
+  const mixHex = (fg, bg, t) => {
+    try {
+      const a = hex2rgb(fg), b = hex2rgb(bg);
+      return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
+    } catch (e) {
+      return bg;
+    }
+  };
+  function proceduralAvatar(item, theme) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 160;
+    const g = c.getContext('2d');
+    const h = hash(item.id || item.name || 'x');
+    const pal = theme.groups;
+    const tint = pal[(h % pal.length + pal.length) % pal.length];
+    // 15% 组色 + 85% 纸色：一眼能分出组，又不刺眼
+    const tile = theme.tile || '#fffdf9';
+    g.fillStyle = mixHex(tint, tile, 0.88);
+    g.fillRect(0, 0, 160, 160);
+    // 左上柔光，给纸片一点厚度
+    const glow = g.createRadialGradient(52, 38, 0, 52, 38, 150);
+    glow.addColorStop(0, 'rgba(255,255,255,.55)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 160, 160);
+    g.fillStyle = mixHex(tint, theme.tileInk || '#2b2417', 0.24);
+    g.font = '500 60px Newsreader, Georgia, "Songti SC", "Times New Roman", serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(initials(item.name), 80, 86);
+    return c;
+  }
+  // 圆形裁切 + 居中 cover 填充
+  function avatarTile(src, item, theme) {
+    const S = 164, s = 160, o = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = S;
+    const c = canvas.getContext('2d');
+    c.beginPath();
+    c.arc(S / 2, S / 2, s / 2, 0, TAU);
+    c.closePath();
+    c.save();
+    c.clip();
+    c.fillStyle = theme.tile || theme.paper;
+    c.fillRect(0, 0, S, S);
+    if (src) {
+      const iw = src.naturalWidth || src.width, ih = src.naturalHeight || src.height;
+      const side = Math.min(iw, ih);
+      const sx = (iw - side) / 2, sy = (ih - side) / 2;
+      c.drawImage(src, sx, sy, side, side, o, o, s, s);
+    } else {
+      c.drawImage(proceduralAvatar(item, theme), o, o, s, s);
+    }
+    c.restore();
+    c.lineWidth = 4.5;
+    c.strokeStyle = theme.ring;
+    c.beginPath();
+    c.arc(S / 2, S / 2, s / 2 - 1, 0, TAU);
+    c.stroke();
+    const mips = [canvas];
+    for (const size of [92, 50, 28]) {
+      const t = document.createElement('canvas');
+      t.width = t.height = size;
+      const tc = t.getContext('2d');
+      tc.imageSmoothingQuality = 'high';
+      tc.drawImage(canvas, 0, 0, size, size);
+      mips.push(t);
+    }
+    return mips;
+  }
+
+  /* ───────────────────────── 数据适配 ───────────────────────── */
+  function normalize(raw, opts) {
+    let list = raw;
+    if (!Array.isArray(list)) {
+      list = raw && (raw.users || raw.items || raw.data || raw.people);
+    }
+    if (!Array.isArray(list)) list = [];
+    if (list.length > opts.maxItems) list = list.slice(0, opts.maxItems);
+    return list.map((r, i) => {
+      if (r == null || typeof r !== 'object') r = { name: String(r) };
+      const handle = String(r.handle ?? r.username ?? r.screen_name ?? r.login ?? '').replace(/^@/, '');
+      const id = String(r.id ?? r.user_id ?? r.key ?? handle ?? i);
+      const name = String(r.name ?? r.nickname ?? r.display_name ?? handle ?? '#' + (i + 1));
+      const value = Number(r.value ?? r.count ?? r.total ?? r.weight ?? r.score ?? 1);
+      const group = String(r.group ?? r.kind ?? r.category ?? r.type ?? 'default');
+      const avatar = r.avatar || r.avatar_url || r.img || r.image || r.picture || null;
+      let url = r.url || r.link || r.href || null;
+      if (!url && handle) url = /^[a-z]+:/i.test(r.profile || '') ? r.profile : 'https://x.com/' + handle;
+      return {
+        id, name, handle,
+        avatar,
+        value: Number.isFinite(value) && value > 0 ? value : 1,
+        group,
+        url,
+        meta: r.meta || r.desc || null,
+        raw: r,
+      };
+    });
+  }
+
+  /* ───────────────────────── 组件 ───────────────────────── */
+  class AvatarSphere {
+    constructor(host, options = {}) {
+      if (typeof host === 'string') host = document.querySelector(host);
+      if (!host) throw new Error('AvatarSphere: 找不到容器元素');
+      this.host = host;
+      this.opts = Object.assign({}, DEFAULTS, options);
+      this.chrome = Object.assign({}, CHROME_DEFAULT, options.chrome || {});
+      this.labels = Object.assign({}, LABELS, options.labels || {});
+      this.groupLabels = Object.assign({}, options.groupLabels || {});
+
+      this.all = [];
+      this.view = [];
+      this.groups = [];
+      this.filterKey = 'all';
+      this.selected = null;
+      this.hot = null;
+      this.orientation = [0, 0, 0, 1];
+      this.focus = null;
+      this.autoPrev = null;
+      this.velocity = [0, 0];
+      this.sweep = 0;
+      this.zoom = this.opts.zoom;
+      this.run = this.opts.autoRotate && !reduced();
+      this.dirty = true;
+      this.prev = 0;
+      this.freeze = 0;
+      this.painted = [];
+      this.ripples = [];
+      this.jelly = 0;
+      this.jellyVel = 0;
+      this.hotScale = 1;
+      this.hotVel = 0;
+      this.intro = reduced() ? 1 : 0;
+      this.tainted = false;
+      this.destroyed = false;
+      this.W = 0; this.H = 0; this.cx = 0; this.cy = 0; this.R = 120; this.dpr = 1;
+      this.ballKey = '';
+      this._fingers = new Map();
+      this._resizeObserver = null;
+      this._searchOpen = false;
+      this._matchIndex = 0;
+      this._matches = [];
+
+      this.theme = this._theme();
+      this._build();
+      this._bind();
+      this._resize();
+      host.__sphere = this;
+      this._loop = this._loop.bind(this);
+      this._raf = requestAnimationFrame(this._loop);
+
+      if (this.opts.items) this.setItems(this.opts.items);
+      else if (this.opts.url) this.load(this.opts.url);
+      else this._syncChrome();
+    }
+
+    /* ── 主题 ── */
+    _theme() {
+      const base = this.opts.theme === 'dark' ? DARK : LIGHT;
+      const cs = getComputedStyle(this.host);
+      const g = (n, d) => (cs.getPropertyValue(n).trim() || d);
+      const groups = this.opts.groupColors || base.groups;
+      return {
+        paper: g('--as-paper', base.paper),
+        ballHi: g('--as-ball-hi', base.ballHi),
+        ballMid: g('--as-ball-mid', base.ballMid),
+        ballLo: g('--as-ball-lo', base.ballLo),
+        ballRim: g('--as-ball-rim', base.ballRim),
+        shadow: g('--as-shadow', base.shadow),
+        halo: g('--as-halo', base.halo),
+        halo2: g('--as-halo-2', base.halo2),
+        dot: g('--as-dot', base.dot),
+        ring: g('--as-ring', base.ring),
+        tile: base.tile,
+        tileInk: base.tileInk,
+        ink: g('--as-ink', base.ink),
+        accent: g('--as-accent', base.accent),
+        shadeHi: base.shadeHi,
+        shadeLo: base.shadeLo,
+        far: base.far,
+        near: base.near,
+        groups,
+      };
+    }
+
+    /* ── DOM ── */
+    _el(tag, cls, parent) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (parent) parent.appendChild(n);
+      return n;
+    }
+    _build() {
+      const host = this.host;
+      host.classList.add('as-root');
+      host.setAttribute('data-theme', this.opts.theme === 'dark' ? 'dark' : 'light');
+      host.innerHTML = '';
+      this.sky = this._el('canvas', 'as-sky', host);
+      this.sky.setAttribute('aria-hidden', 'true');
+      this.canvas = this._el('canvas', 'as-globe', host);
+      this.canvas.tabIndex = 0;
+      this.canvas.setAttribute('role', 'application');
+      this.canvas.setAttribute('aria-label', '头像星球：拖动旋转，滚轮缩放，空格暂停，方向键转动');
+      this.ctx = this.canvas.getContext('2d');
+      this.skyCtx = this.sky.getContext('2d');
+
+      this.tooltip = this._el('div', 'as-tip', host);
+      this.tooltip.hidden = true;
+
+      if (this.chrome.search) {
+        this.search = this._el('div', 'as-search', host);
+        this.search.innerHTML =
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.2"/><path d="m16 16 5 5"/></svg>' +
+          '<input class="as-input" type="search" autocomplete="off" spellcheck="false" aria-label="' + this.labels.search + '">' +
+          '<kbd>/</kbd>' +
+          '<button class="as-clear" type="button" aria-label="关闭搜索">&times;</button>';
+        this.input = this.search.querySelector('.as-input');
+        this.input.placeholder = this.labels.search;
+        this.results = this._el('div', 'as-results', host);
+        this.results.hidden = true;
+      }
+
+      if (this.chrome.dock) {
+        this.dock = this._el('div', 'as-dock', host);
+        this.dock.innerHTML =
+          '<button class="as-btn as-round" data-act="play" type="button"></button>' +
+          '<div class="as-group">' +
+          '<button class="as-btn as-ico" data-act="out" type="button" aria-label="' + this.labels.zoomOut + '"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>' +
+          '<button class="as-btn as-ico" data-act="in" type="button" aria-label="' + this.labels.zoomIn + '"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>' +
+          '<span class="as-scale" aria-hidden="true">1.0×</span>' +
+          '<button class="as-btn as-ico" data-act="reset" type="button" aria-label="' + this.labels.reset + '"><svg viewBox="0 0 24 24"><path d="M4.5 9a8 8 0 1 1 .3 7M4 4v5.5h5.5"/></svg></button>' +
+          '<button class="as-btn as-ico" data-act="save" type="button" aria-label="' + this.labels.save + '"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-4"/></svg></button>' +
+          '</div>';
+        this.scaleLabel = this.dock.querySelector('.as-scale');
+        this.playBtn = this.dock.querySelector('[data-act="play"]');
+      }
+
+      if (this.chrome.hint) {
+        this.hint = this._el('div', 'as-hint', host);
+        this.hint.textContent = this.labels.hint;
+      }
+
+      if (this.chrome.detail) {
+        this.card = this._el('aside', 'as-card', host);
+        this.card.innerHTML =
+          '<button class="as-btn as-ico as-dismiss" type="button" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>' +
+          '<canvas class="as-portrait" width="192" height="192"></canvas>' +
+          '<div class="as-who"><b></b><small></small></div>' +
+          '<div class="as-facts"><span><b class="as-v"></b><i></i></span><span><b class="as-g"></b><i></i></span></div>' +
+          '<a class="as-link" target="_blank" rel="noopener noreferrer"><span>' + this.labels.visit + '</span><svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>';
+        this.card.hidden = true;
+      }
+
+      this.toast = this._el('div', 'as-toast', host);
+      this.toast.hidden = true;
+      this.live = this._el('div', 'as-live', host);
+      this.live.setAttribute('aria-live', 'polite');
+      this.sr = this._el('div', 'as-sr', host);
+    }
+
+    /* ── 事件 ── */
+    _bind() {
+      const c = this.canvas;
+      const toLocal = e => {
+        const b = c.getBoundingClientRect();
+        return { x: e.clientX - b.left, y: e.clientY - b.top };
+      };
+
+      c.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        const p = toLocal(e);
+        this._fingers.set(e.pointerId, p);
+        c.setPointerCapture(e.pointerId);
+        this.moved = this._fingers.size > 1;
+        this.origin = [p.x, p.y];
+        this.velocity = [0, 0];
+        this.lastMove = performance.now();
+        this.downPoint = this._pick(p.x, p.y);
+        this._hideTip();
+        c.style.cursor = 'grabbing';
+      });
+
+      c.addEventListener('pointermove', e => {
+        const p = toLocal(e);
+        const old = this._fingers.get(e.pointerId);
+        if (!old) {
+          // 选中某人后不再弹悬停提示，画面留给详情卡
+          if (this._fingers.size || e.pointerType === 'touch' || this.focus || this.selected) return;
+          const hit = this._pick(p.x, p.y);
+          if (!hit) {
+            if (this.hot) this._hideTip();
+            return;
+          }
+          if (this.hot !== hit) { this.hot = hit; this._showTip(hit, p.x, p.y); this.dirty = true; }
+          else this._moveTip(p.x, p.y);
+          c.style.cursor = 'pointer';
+          if (this.opts.onHover) this.opts.onHover(hit, e);
+          return;
+        }
+        if (this._fingers.size >= 2) {
+          const [a, b] = [...this._fingers.values()];
+          const before = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+          this._fingers.set(e.pointerId, p);
+          const [a2, b2] = [...this._fingers.values()];
+          const after = Math.max(1, Math.hypot(a2.x - b2.x, a2.y - b2.y));
+          this.setZoom(this.zoom * after / before);
+          this.velocity = [0, 0];
+          return;
+        }
+        if (!this.moved && Math.hypot(p.x - this.origin[0], p.y - this.origin[1]) < 4) return;
+        if (!this.moved || this.selected) this.clear();
+        this.moved = true;
+        const now = performance.now();
+        const dt = clamp((now - this.lastMove) / 1000, 0.01, 0.08);
+        const dx = (p.x - old.x) / (this.R * this.zoom);
+        const dy = (p.y - old.y) / (this.R * this.zoom);
+        this.rotate(dx, dy);
+        this.velocity = [dx, dy].map((d, i) => clamp(this.velocity[i] * 0.35 + 0.65 * d / dt, -5, 5));
+        this.lastMove = now;
+        this._fingers.set(e.pointerId, p);
+      });
+
+      const end = e => {
+        if (!this._fingers.delete(e.pointerId) || this._fingers.size) return;
+        const now = performance.now();
+        c.style.cursor = 'grab';
+        if (!this.moved) {
+          if (this.downPoint) this.focusItem(this.downPoint.id);
+          else this.clear();
+        } else if (now - this.lastMove > 85) {
+          this.velocity = [0, 0];
+          this.freeze = now + 1250;
+        }
+      };
+      c.addEventListener('pointerup', end);
+      c.addEventListener('pointercancel', e => { if (this._fingers.delete(e.pointerId)) { this.velocity = [0, 0]; this._hideTip(); } });
+      c.addEventListener('pointerleave', () => this._hideTip());
+      c.addEventListener('wheel', e => {
+        e.preventDefault();
+        const step = clamp(-e.deltaY * (e.deltaMode ? 0.055 : 0.0018), -0.36, 0.36);
+        this.setZoom(this.zoom * Math.exp(step));
+      }, { passive: false });
+
+      c.addEventListener('keydown', e => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const step = 0.14;
+        const map = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+        if (map[e.key]) {
+          e.preventDefault();
+          this.velocity = [0, 0];
+          this.freeze = performance.now() + 1500;
+          this.rotate(map[e.key][0], map[e.key][1]);
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          this.play(!this.run);
+        } else if (e.key === '+' || e.key === '=') this.setZoom(this.zoom * 1.2);
+        else if (e.key === '-') this.setZoom(this.zoom / 1.2);
+        else if (e.key === 'Escape') this.clear();
+      });
+
+      if (this.dock) {
+        this.dock.addEventListener('click', e => {
+          const b = e.target.closest('[data-act]');
+          if (!b) return;
+          const act = b.dataset.act;
+          if (act === 'play') this.play(!this.run);
+          else if (act === 'in') this.setZoom(this.zoom * 1.24);
+          else if (act === 'out') this.setZoom(this.zoom / 1.24);
+          else if (act === 'reset') this.reset();
+          else if (act === 'save') this.exportPNG();
+        });
+      }
+
+      if (this.card) {
+        this.card.querySelector('.as-dismiss').addEventListener('click', () => this.clear());
+      }
+
+      if (this.search) {
+        const s = this.search;
+        s.addEventListener('click', e => {
+          if (!this._searchOpen && e.target.closest('.as-clear') === null) this._openSearch();
+        });
+        this.input.addEventListener('input', () => this._search());
+        this.input.addEventListener('focus', () => this._openSearch());
+        this.search.querySelector('.as-clear').addEventListener('click', e => {
+          e.stopPropagation();
+          this._closeSearch();
+        });
+        document.addEventListener('pointerdown', e => {
+          if (this.search && !this.search.contains(e.target) && !this.results.contains(e.target)) this._closeSearch();
+        });
+        document.addEventListener('keydown', e => {
+          if (e.isComposing) return;
+          if (e.key === 'Escape' && this._searchOpen) { this._closeSearch(); return; }
+          if (e.target === this.input) {
+            if (e.key === 'Enter' && this._matches[this._matchIndex]) this.focusItem(this._matches[this._matchIndex].id);
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              this._moveMatch(e.key === 'ArrowDown' ? 1 : -1);
+            }
+            return;
+          }
+          if (e.altKey || e.ctrlKey || e.metaKey) return;
+          if (e.key === '/' && this.chrome.search) {
+            e.preventDefault();
+            this._openSearch();
+            this.input.focus();
+          }
+        });
+      }
+
+      this._onVis = () => { this.dirty = true; };
+      document.addEventListener('visibilitychange', this._onVis);
+      this._onResize = () => this._resize();
+      if ('ResizeObserver' in window) {
+        this._resizeObserver = new ResizeObserver(this._onResize);
+        this._resizeObserver.observe(this.host);
+      }
+      window.addEventListener('resize', this._onResize);
+    }
+
+    /* ── 数据 ── */
+    async load(url, fetchOptions) {
+      this.host.setAttribute('aria-busy', 'true');
+      try {
+        const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, fetchOptions || {}));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        this.setItems(await res.json());
+      } catch (err) {
+        this.toast.textContent = '数据加载失败：' + err.message;
+        this.toast.hidden = false;
+        this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
+      } finally {
+        this.host.removeAttribute('aria-busy');
+      }
+    }
+
+    setItems(raw) {
+      this.all = normalize(raw, this.opts);
+      const counts = new Map();
+      this.all.forEach(p => counts.set(p.group, (counts.get(p.group) || 0) + 1));
+      this.groups = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+      if (this.groups.length === 1 && this.groups[0] === 'default') this.groups = [];
+      this.groupColor = new Map();
+      this.groupRing = new Map();
+      this.groups.forEach((g, i) => {
+        const c = this.theme.groups[i % this.theme.groups.length];
+        this.groupColor.set(g, c);
+        this.groupRing.set(g, mixHex(c, '#fffdf9', 0.22));
+      });
+      this.filter(this.filterKey, true);
+      this._renderSr();
+      return this;
+    }
+
+    filter(key, silent) {
+      this.filterKey = key && (key === 'all' || this.groups.includes(key)) ? key : 'all';
+      this.view = this._layout(
+        this.all.filter(p => this.filterKey === 'all' || p.group === this.filterKey)
+      );
+      this.clear();
+      this.reset(true);
+      this._syncChrome();
+      if (!silent) {
+        if (this.opts.onFilter) this.opts.onFilter(this.filterKey, this.stats());
+        this.host.dispatchEvent(new CustomEvent('sphere:filter', { detail: { key: this.filterKey, stats: this.stats() } }));
+      }
+      this.dirty = true;
+      return this;
+    }
+
+    stats() {
+      const groups = {};
+      this.all.forEach(p => {
+        const g = (groups[p.group] = groups[p.group] || { count: 0, value: 0 });
+        g.count += 1; g.value += p.value;
+      });
+      return {
+        count: this.view.length,
+        total: this.view.reduce((s, p) => s + p.value, 0),
+        all: this.all.length,
+        groups,
+      };
+    }
+
+    // 球面布点 + 高权重优先占据正面格位
+    _layout(items) {
+      const n = items.length;
+      const pts = fibonacci(n);
+      let out = items.slice();
+      if (this.opts.emphasis && n > 3) {
+        const sorted = items.slice().sort((a, b) => b.value - a.value);
+        const q = this._initial(n);
+        const rotated = pts.map((p, i) => ({ i, v: qRot(p, q) }));
+        // 正面半球（z > 0.5）的格位，按 z 从高到低
+        const front = rotated.filter(s => s.v[2] > 0.5).sort((a, b) => b.v[2] - a.v[2]);
+        const take = Math.min(sorted.length, Math.max(1, front.length));
+        // 前 K 名用"最远点采样"分散到互不相邻的格位，避免大头像挤成一团
+        const K = Math.min(12, take);
+        const picked = [];
+        const used = new Set();
+        if (front.length) { picked.push(front[0]); used.add(front[0].i); }
+        while (picked.length < K) {
+          let best = null, bestD = -1;
+          for (const c of front) {
+            if (used.has(c.i)) continue;
+            let minD = Infinity;
+            for (const s of picked) {
+              const d = c.v[0] * s.v[0] + c.v[1] * s.v[1] + c.v[2] * s.v[2];
+              if (d < minD) minD = d;
+            }
+            if (minD > bestD) { bestD = minD; best = c; }
+          }
+          if (!best) break;
+          picked.push(best); used.add(best.i);
+        }
+        // 其余正面名额按 z 补齐
+        for (const c of front) {
+          if (picked.length >= take) break;
+          if (!used.has(c.i)) { picked.push(c); used.add(c.i); }
+        }
+        out = new Array(n);
+        for (let k = 0; k < picked.length; k++) out[picked[k].i] = sorted[k];
+        const rest = [];
+        for (let i = 0; i < n; i++) if (!used.has(i)) rest.push(i);
+        for (let k = 0; k < rest.length; k++) out[rest[k]] = sorted[picked.length + k];
+      }
+      return out.map((p, i) => Object.assign(p, { xyz: pts[i], slot: i }));
+    }
+
+    _initial(n) {
+      return qMul(qAxis(0, 1, 0, n <= 3 ? 0 : 0.19), [0, 0, 0, 1]);
+    }
+
+    _renderSr() {
+      const list = document.createElement('ul');
+      this.all.forEach(p => {
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = p.name + (p.handle ? ' @' + p.handle : '') + ' · ' + p.value;
+        b.addEventListener('click', () => this.focusItem(p.id));
+        li.appendChild(b);
+        list.appendChild(li);
+      });
+      this.sr.innerHTML = '';
+      this.sr.appendChild(list);
+    }
+
+    /* ── 尺寸 ── */
+    _resize() {
+      const host = this.host;
+      const w = host.clientWidth || 640;
+      const h = host.clientHeight || 640;
+      const st = getComputedStyle(host);
+      const shift = parseFloat(st.getPropertyValue('--as-cx')) || 50;
+      const lift = parseFloat(st.getPropertyValue('--as-cy')) || 50;
+      this.W = w; this.H = h;
+      this.cx = w * (shift / 100);
+      this.cy = h * (lift / 100);
+      this.R = Math.max(48, Math.min(w, h) * (parseFloat(st.getPropertyValue('--as-r')) || 0.4));
+      this.dpr = Math.min(2.5, window.devicePixelRatio || 1);
+      for (const cv of [this.canvas, this.sky]) {
+        cv.width = Math.round(w * this.dpr);
+        cv.height = Math.round(h * this.dpr);
+        cv.style.width = w + 'px';
+        cv.style.height = h + 'px';
+        cv.getContext('2d').setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      }
+      this._paintSky();
+      this.dirty = true;
+    }
+
+    /* ── 球体本体（缓存纹理，缩放只做一次 drawImage）── */
+    _ballTexture() {
+      const S = 1024, r = 400, c = document.createElement('canvas');
+      c.width = c.height = S;
+      const g = c.getContext('2d');
+      const x = S / 2, y = S / 2;
+      // 落影：压扁的径向渐变，只露出球体下方一圈
+      g.save();
+      g.translate(x, y + r * 0.90);
+      g.scale(1, 0.30);
+      const sh = g.createRadialGradient(0, 0, r * 0.55, 0, 0, r * 1.02);
+      sh.addColorStop(0, this.theme.shadow);
+      sh.addColorStop(0.55, this.theme.shadow);
+      sh.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = sh;
+      g.beginPath();
+      g.arc(0, 0, r * 1.02, 0, TAU);
+      g.fill();
+      g.restore();
+      // 球体
+      const ground = g.createRadialGradient(x - r * 0.30, y - r * 0.48, 0, x - r * 0.08, y - r * 0.16, r * 1.26);
+      ground.addColorStop(0, this.theme.ballHi);
+      ground.addColorStop(0.46, this.theme.ballMid);
+      ground.addColorStop(0.86, this.theme.ballLo);
+      ground.addColorStop(1, this.theme.ballLo);
+      g.fillStyle = ground;
+      g.beginPath();
+      g.arc(x, y, r, 0, TAU);
+      g.fill();
+      // 边缘光 + 细描边
+      const rim = g.createRadialGradient(x, y, 0, x, y, r);
+      rim.addColorStop(0, 'rgba(255,255,255,0)');
+      rim.addColorStop(0.80, 'rgba(255,255,255,0)');
+      rim.addColorStop(0.965, 'rgba(201,100,66,.05)');
+      rim.addColorStop(1, 'rgba(201,100,66,.20)');
+      g.fillStyle = rim;
+      g.beginPath();
+      g.arc(x, y, r, 0, TAU);
+      g.fill();
+      g.strokeStyle = this.theme.ballRim;
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.arc(x, y, r, 0, TAU);
+      g.stroke();
+      return { canvas: c, box: S, r };
+    }
+    _paintSky() {
+      if (!this.skyCtx) return;
+      const ctx = this.skyCtx;
+      ctx.clearRect(0, 0, this.W, this.H);
+      if (!this._ball) this._ball = this._ballTexture();
+      const k = (this.R * this.zoom) / this._ball.r;
+      const size = this._ball.box * k;
+      ctx.drawImage(this._ball.canvas, this.cx - size / 2, this.cy - size / 2, size, size);
+    }
+
+    /* ── 渲染 ── */
+    _render() {
+      const c = this.ctx;
+      const r = this.R * this.zoom;
+      const q = this.orientation;
+      const b = r * 1.42 + 60;
+      c.clearRect(this.cx - b, this.cy - b, b * 2, b * 2);
+
+      // 轨道环：随速度轻微形变，静止时也有呼吸
+      this._drawOrbits(c, r);
+
+      const n = this.view.length;
+      const base = Math.min(n < 3 ? 0.40 : 0.34, 1.34 / Math.sqrt(Math.max(1, n)));
+      const peak = this.view.reduce((m, p) => Math.max(m, p.value), 1);
+      const front = [];
+      for (const p of this.view) {
+        if (!p.sprite) continue;
+        const v = qRot(p.xyz, q);
+        const z = v[2];
+        if (z < 0.018) continue;
+        const px = this.cx + r * v[0];
+        const py = this.cy - r * v[1];
+        const f = this.opts.sizeMode === 'weight' && peak > 1
+          ? 0.80 + 0.34 * Math.sqrt((p.value - 1) / (peak - 1))
+          : 1;
+        let radius = r * base * f * this._introScale(p);
+        if (radius < 0.4) continue;
+        const scale = Math.max(0.01, Math.min(1, (1 - Math.hypot(v[0], v[1])) / base + 0.05));
+        const squash = Math.min(z, scale);
+        // 极端压扁的球缘头像（切平面几乎侧对视线）渐隐，否则会变成一条细白线
+        const edge = clamp((scale - 0.08) / 0.30, 0, 1);
+        const den = 1 - z * z || 1;
+        front.push({
+          p, px, py, z, radius,
+          edge,
+          dx: 1 - (1 - squash) * v[0] * v[0] / den,
+          dy: 1 - (1 - squash) * v[1] * v[1] / den,
+          sh: (1 - squash) * v[0] * v[1] / den,
+        });
+      }
+      front.sort((a, b) => a.z - b.z);
+
+      let enlarged = null;
+      for (const o of front) {
+        const { p, px, py, z, radius: s, dx, dy, sh, edge } = o;
+        if (this.hot === p || this.selected === p) enlarged = o;
+        c.save();
+        c.translate(px, py);
+        c.transform(dx, sh, sh, dy, 0, 0);
+        c.globalAlpha =
+          clamp(this.theme.far + (1 - this.theme.far) * Math.pow(z, 0.85) * 1.06, 0, 1) * edge;
+        const ring = this._ringColor(p, peak);
+        if (ring) {
+          c.beginPath();
+          c.arc(0, 0, s * 1.02, 0, TAU);
+          c.strokeStyle = ring;
+          c.lineWidth = Math.max(0.9, s * 0.062);
+          c.stroke();
+        }
+        const px2 = s * this.dpr * 2;
+        const mip = !px2 || px2 > 102 ? 0 : px2 > 55 ? 1 : px2 > 31 ? 2 : 3;
+        c.drawImage(p.sprite[mip], -s, -s, 2 * s, 2 * s);
+        c.restore();
+      }
+      this.painted = front;
+      this._shade(c, r);
+
+      // 悬停 / 选中的弹性放大（欠阻尼弹簧，带一点点过冲）
+      if (enlarged) {
+        const { p, px, py, radius } = enlarged;
+        const s = Math.max(radius, clamp(radius * (1 + 0.5 * (this.hotScale - 1)), radius, 96));
+        c.save();
+        c.translate(px, py);
+        c.beginPath();
+        c.arc(0, 0, s + 2.5, 0, TAU);
+        c.fillStyle = this.theme.paper;
+        c.shadowColor = 'rgba(60,45,25,.22)';
+        c.shadowBlur = 22;
+        c.shadowOffsetY = 6;
+        c.fill();
+        c.shadowBlur = 0;
+        c.shadowOffsetY = 0;
+        c.drawImage(p.sprite[0], -s, -s, 2 * s, 2 * s);
+        c.restore();
+      }
+
+      // 点击涟漪
+      for (let i = this.ripples.length - 1; i >= 0; i--) {
+        const rp = this.ripples[i];
+        const t = (performance.now() - rp.t) / 620;
+        if (t >= 1) { this.ripples.splice(i, 1); continue; }
+        c.save();
+        c.globalAlpha = (1 - t) * 0.55;
+        c.strokeStyle = this.theme.accent;
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(rp.x, rp.y, rp.r * (0.6 + t * 2.4), 0, TAU);
+        c.stroke();
+        c.restore();
+      }
+    }
+
+    _introScale(p) {
+      if (this.intro >= 1) return 1;
+      const i = p.slot || 0;
+      const t = clamp((this.intro - i * 0.0012) / 0.62, 0, 1);
+      const back = 1.70158;
+      return 1 + (back + 1) * Math.pow(t - 1, 3) + back * Math.pow(t - 1, 2);
+    }
+
+    _drawOrbits(c, r) {
+      const j = this.jelly;
+      const wob = 1 + j * 0.05;
+      c.save();
+      c.translate(this.cx, this.cy);
+      const rings = [
+        { a: 1.34, b: 0.62, rot: -0.44, col: this.theme.halo, lw: 1 },
+        { a: 1.20, b: 0.84, rot: 0.66, col: this.theme.halo2, lw: 1 },
+      ];
+      for (const ring of rings) {
+        c.save();
+        c.rotate(ring.rot);
+        c.globalAlpha = 1;
+        c.beginPath();
+        c.ellipse(0, 0, r * ring.a * wob, r * ring.b * (2 - wob), 0, 0, TAU);
+        c.strokeStyle = ring.col;
+        c.lineWidth = Math.max(0.7, r * 0.0022);
+        c.stroke();
+        c.restore();
+      }
+      // 两颗沿环运行的小点：位置跟着 sweep 走，静止也有生命
+      const t = this.sweep;
+      for (const [idx, ring] of rings.entries()) {
+        const ang = t * (idx ? -1.6 : 1) + (idx ? 2.1 : 0.4);
+        const ax = ring.a * Math.cos(ang), by = ring.b * Math.sin(ang);
+        const cs = Math.cos(ring.rot), sn = Math.sin(ring.rot);
+        const px = (ax * cs - by * sn) * r * wob;
+        const py = (ax * sn + by * cs) * r * (2 - wob);
+        const d = clamp(r * 0.009, 1.6, 4.2);
+        const glow = c.createRadialGradient(px, py, 0, px, py, d * 5);
+        glow.addColorStop(0, idx ? this.theme.halo2 : this.theme.halo);
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = glow;
+        c.fillRect(px - d * 5, py - d * 5, d * 10, d * 10);
+        c.fillStyle = this.theme.dot;
+        c.globalAlpha = idx ? 0.55 : 0.85;
+        c.beginPath();
+        c.arc(px, py, d, 0, TAU);
+        c.fill();
+        c.globalAlpha = 1;
+      }
+      c.restore();
+    }
+
+    /* 球面光照层：所有头像画完后，在球体圆内叠一层"左上亮、边缘暗"的渐变。
+       这是廉价但决定性的一步——头像本身是平的，只有这层光让整团东西读成球体。 */
+    _shade(c, r) {
+      c.save();
+      c.beginPath();
+      c.arc(this.cx, this.cy, r, 0, TAU);
+      c.clip();
+      const g = c.createRadialGradient(
+        this.cx - r * 0.34, this.cy - r * 0.44, r * 0.08,
+        this.cx, this.cy, r * 1.04
+      );
+      g.addColorStop(0, this.theme.shadeHi);
+      g.addColorStop(0.42, 'rgba(255,255,255,0)');
+      g.addColorStop(0.74, this.theme.shadeLo.replace(/[\d.]+\)$/, '0.05)'));
+      g.addColorStop(1, this.theme.shadeLo);
+      c.fillStyle = g;
+      c.fillRect(this.cx - r, this.cy - r, r * 2, r * 2);
+      c.restore();
+      // 边缘细亮线，把球从背景里"抠"出来
+      c.save();
+      c.beginPath();
+      c.arc(this.cx, this.cy, r - 0.5, 0, TAU);
+      c.strokeStyle = this.opts.theme === 'dark' ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.34)';
+      c.lineWidth = 1;
+      c.stroke();
+      c.restore();
+    }
+
+    _ringColor(p, peak) {
+      if (this.opts.ringMode === 'none') return null;
+      if (this.opts.ringMode === 'value') {
+        if (this.opts.ringThreshold && p.value > this.opts.ringThreshold) return this.theme.accent;
+        if (!this.opts.ringThreshold && peak > 1 && p.value === peak) return this.theme.accent;
+        return null;
+      }
+      if (this.opts.ringMode === 'group') return this.groupRing.get(p.group) || null;
+      return null;
+    }
+
+    /* ── 主循环 ── */
+    _loop(now) {
+      if (this.destroyed) return;
+      const dt = clamp((now - (this.prev || now)) / 1000, 0, 1 / 30);
+      this.prev = now;
+
+      if (this.intro < 1) {
+        this.intro = Math.min(1, this.intro + dt / 0.75);
+        this.dirty = true;
+      }
+
+      // 姿态：聚焦补间 > 拖拽惯性 > 自动滚转
+      if (this.focus) {
+        const dur = reduced() ? 1 : 620;
+        const t = clamp((now - this.focus.time) / dur, 0, 1);
+        const e = this._easeOutBack(t, 1.06);
+        this.orientation = qMul(qAxis(this.focus.axis[0], this.focus.axis[1], this.focus.axis[2], this.focus.angle * e), this.focus.from);
+        if (t >= 1) this.focus = null;
+        this.dirty = true;
+      } else if (!this._fingers.size && !this.selected && !this.hot && !this._searchOpen) {
+        const speed = Math.hypot(this.velocity[0], this.velocity[1]);
+        if (speed > 0.014) {
+          this.rotate(this.velocity[0] * dt, this.velocity[1] * dt);
+          const decay = Math.exp(-4.6 * dt);      // 与帧率无关的摩擦
+          this.velocity = [this.velocity[0] * decay, this.velocity[1] * decay];
+          this.jellyVel += (clamp(speed, 0, 1.6) - this.jelly) * 42 * dt;
+        } else if (this.run && now > this.freeze && !document.hidden) {
+          this._autoRoll(dt);
+          this.jellyVel += (0 - this.jelly) * 42 * dt;
+        } else {
+          this.jellyVel += (0 - this.jelly) * 42 * dt;
+        }
+        this.jellyVel *= Math.pow(0.90, dt * 60);
+        this.jelly += this.jellyVel * dt;
+        if (Math.abs(this.jelly) < 1e-4) this.jelly = 0;
+      }
+
+      // 悬停放大：欠阻尼弹簧
+      const target = this.selected ? 1.52 : this.hot ? 1.32 : 1;
+      this.hotVel += (target - this.hotScale) * 130 * dt;
+      this.hotVel *= Math.pow(0.86, dt * 60);
+      this.hotScale += this.hotVel * dt;
+      if (Math.abs(target - this.hotScale) < 0.002 && Math.abs(this.hotVel) < 0.02) {
+        this.hotScale = target; this.hotVel = 0;
+      } else this.dirty = true;
+
+      if (this.ripples.length) this.dirty = true;
+
+      if (this.dirty) {
+        this._render();
+        this.dirty = false;
+      }
+      this._raf = requestAnimationFrame(this._loop);
+    }
+
+    _easeOutBack(t, s) {
+      const c3 = (s || 1.70158) + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + (s || 1.70158) * Math.pow(t - 1, 2);
+    }
+
+    // 自动滚转：偏航 + 俯仰双轴，让两极也扫过正面
+    _autoRoll(dt) {
+      this.sweep = (this.sweep + this.opts.sweep * dt) % TAU;
+      const n = this.view.length;
+      const cur = this._pathRotation(this.sweep, n);
+      const prev = this._pathRotation(this.sweep - this.opts.sweep * dt, n);
+      const delta = qMul(cur, qConj(prev));
+      this.orientation = qMul(delta, this.orientation);
+      this.dirty = true;
+    }
+    _pathRotation(t, n) {
+      const pitch = n <= 3 ? 0.1 * Math.sin(t) : 0.55 * Math.sin(2 * t);
+      const yaw = n <= 3 ? 0.25 * Math.sin(t) : t;
+      return qMul(qAxis(1, 0, 0, pitch), qAxis(0, 1, 0, yaw));
+    }
+
+    /* ── 交互 ── */
+    rotate(dx, dy) {
+      const n = Math.hypot(dx, dy);
+      if (!n) return;
+      this.orientation = qMul(qAxis(dy / n, dx / n, 0, n), this.orientation);
+      this.dirty = true;
+    }
+    play(flag) {
+      this.run = flag === undefined ? !this.run : !!flag;
+      this.velocity = [0, 0];
+      this.freeze = 0;
+      if (this.run) this.clear();
+      this._syncChrome();
+      this.dirty = true;
+      return this;
+    }
+    setZoom(z) {
+      this.zoom = clamp(z, this.opts.minZoom, this.opts.maxZoom);
+      this._paintSky();
+      this._syncChrome();
+      this.dirty = true;
+      return this;
+    }
+    reset(silent) {
+      this.velocity = [0, 0];
+      this.sweep = 0;
+      this.autoPrev = null;
+      this.orientation = this._initial(this.view.length);
+      this.zoom = this.opts.zoom;
+      this.jelly = 0;
+      this.jellyVel = 0;
+      this._paintSky();
+      this._syncChrome();
+      this.dirty = true;
+      if (!silent) this.clear();
+      return this;
+    }
+    clear() {
+      this.selected = null;
+      this.focus = null;
+      if (this.card) this.card.hidden = true;
+      this.host.classList.remove('is-focused');
+      this.dirty = true;
+      return this;
+    }
+    focusItem(id) {
+      const p = this.all.find(x => x.id === String(id));
+      if (!p) return this;
+      if (!this.view.some(x => x.id === p.id)) this.filter('all', true);
+      const target = this.view.find(x => x.id === p.id) || p;
+      this.selected = target;
+      this.velocity = [0, 0];
+      this.hot = null;
+      this._hideTip();
+      this._closeSearch();
+      const v = qRot(target.xyz, this.orientation);
+      const { axis, angle } = axisAngle(v, [0, 0, 1]);
+      this.focus = { from: this.orientation, axis, angle, time: performance.now() };
+      // 转动到正面后把头像摆到圆心偏上一点，视觉更稳
+      this.ripples.push({ x: this.cx, y: this.cy, r: this.R * this.zoom * 0.34, t: performance.now() });
+      this.host.classList.add('is-focused');
+      this._fillCard(target);
+      this.live.textContent = target.name + ' ' + target.value + this.labels.interactions;
+      if (this.opts.onSelect) this.opts.onSelect(target);
+      this.host.dispatchEvent(new CustomEvent('sphere:select', { detail: target }));
+      this.dirty = true;
+      return this;
+    }
+    _fillCard(p) {
+      if (!this.card) return;
+      const c = this.card.querySelector('.as-portrait');
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, c.width, c.height);
+      const src = p.sprite && p.sprite[0];
+      if (src) g.drawImage(src, 0, 0, c.width, c.height);
+      this.card.querySelector('.as-who b').textContent = p.name;
+      this.card.querySelector('.as-who small').textContent = p.handle ? '@' + p.handle : p.group;
+      this.card.querySelector('.as-v').textContent = fmt(p.value);
+      this.card.querySelector('.as-facts span:first-child i').textContent = this.labels.interactions;
+      this.card.querySelector('.as-g').textContent =
+        this.groupLabels[p.group] || (p.group === 'default' ? '—' : p.group);
+      this.card.querySelector('.as-facts span:last-child i').textContent = '分组';
+      const link = this.card.querySelector('.as-link');
+      if (p.url) { link.href = p.url; link.hidden = false; }
+      else link.hidden = true;
+      this.card.hidden = false;
+      // 卡片入场：内容换掉后重放一次
+      this.card.classList.remove('is-in');
+      void this.card.offsetWidth;
+      this.card.classList.add('is-in');
+    }
+    _pick(x, y) {
+      for (let i = this.painted.length - 1; i >= 0; i--) {
+        const o = this.painted[i];
+        const u = x - o.px, v = y - o.py;
+        if (Math.abs(u) > o.radius + 3 || Math.abs(v) > o.radius + 3) continue;
+        const det = o.dx * o.dy - o.sh * o.sh;
+        if (det <= 0) continue;
+        if (Math.hypot(o.dy * u - o.sh * v, o.dx * v - o.sh * u) <= (o.radius + 2) * det) return o.p;
+      }
+      return null;
+    }
+    _showTip(p, x, y) {
+      this.tooltip.hidden = false;
+      this.tooltip.innerHTML = '<b></b><span></span>';
+      this.tooltip.querySelector('b').textContent = p.name;
+      this.tooltip.querySelector('span').textContent =
+        (p.handle ? '@' + p.handle + ' · ' : '') + p.value + this.labels.interactions;
+      this._tipAt = { x, y };
+      this._placeTip(x, y, true);
+    }
+    _moveTip(x, y) {
+      this._tipAt = { x, y };
+      this._placeTip(x, y, false);
+    }
+    _placeTip(x, y, snap) {
+      const b = this.tooltip;
+      if (b.hidden) return;
+      const w = b.offsetWidth || 160, h = b.offsetHeight || 40;
+      const tx = clamp(x - w / 2, 8, this.W - w - 8);
+      const ty = y > h + 44 ? y - h - 22 : y + 34;
+      const k = snap ? 1 : 0.34;
+      this._tipPos = this._tipPos
+        ? { x: this._tipPos.x + (tx - this._tipPos.x) * k, y: this._tipPos.y + (ty - this._tipPos.y) * k }
+        : { x: tx, y: ty };
+      b.style.transform = 'translate3d(' + this._tipPos.x.toFixed(1) + 'px,' + this._tipPos.y.toFixed(1) + 'px,0)';
+    }
+    _hideTip() {
+      this.tooltip.hidden = true;
+      this.hot = null;
+      this.canvas.style.cursor = 'grab';
+      this.dirty = true;
+    }
+
+    /* ── 搜索 ── */
+    _openSearch() {
+      if (!this.search) return;
+      this._searchOpen = true;
+      this.search.classList.add('is-open');
+      this._search();
+    }
+    _closeSearch() {
+      if (!this.search || !this._searchOpen) return;
+      this._searchOpen = false;
+      this.search.classList.remove('is-open');
+      this.results.hidden = true;
+      this.input.value = '';
+      this.input.blur();
+    }
+    _search() {
+      if (!this.search) return;
+      const term = this.input.value.trim().toLowerCase().replace(/^@/, '');
+      let list = this.all.filter(p =>
+        p.name.toLowerCase().includes(term) || p.handle.toLowerCase().includes(term)
+      );
+      const weight = p =>
+        p.handle.toLowerCase() === term ? 4
+          : p.name.toLowerCase() === term ? 3
+            : p.handle.toLowerCase().startsWith(term) ? 2 : 1;
+      list.sort((a, b) => weight(b) - weight(a) || b.value - a.value);
+      this._matches = list.slice(0, 24);
+      this._matchIndex = 0;
+      this.results.innerHTML = '';
+      this.results.hidden = false;
+      if (!this._matches.length) {
+        const d = document.createElement('div');
+        d.className = 'as-empty';
+        d.textContent = this.labels.empty;
+        this.results.appendChild(d);
+        return;
+      }
+      this._matches.forEach((p, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'as-result' + (i === 0 ? ' is-active' : '');
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 160;
+        cv.getContext('2d').drawImage(p.sprite ? p.sprite[0] : proceduralAvatar(p, this.theme), 0, 0, 160, 160);
+        const span = document.createElement('span');
+        const n = document.createElement('b');
+        const s = document.createElement('small');
+        n.textContent = p.name;
+        s.textContent = (p.handle ? '@' + p.handle + ' · ' : '') + p.value + this.labels.interactions;
+        span.append(n, s);
+        b.append(cv, span);
+        b.addEventListener('click', () => this.focusItem(p.id));
+        this.results.appendChild(b);
+      });
+    }
+    _moveMatch(dir) {
+      if (!this._matches.length) return;
+      const kids = this.results.children;
+      kids[this._matchIndex].classList.remove('is-active');
+      this._matchIndex = (this._matchIndex + dir + this._matches.length) % this._matches.length;
+      kids[this._matchIndex].classList.add('is-active');
+      kids[this._matchIndex].scrollIntoView({ block: 'nearest' });
+    }
+
+    /* ── 界面同步 ── */
+    _syncChrome() {
+      if (this.playBtn) {
+        this.playBtn.innerHTML = this.run
+          ? '<svg viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="4.5" width="4" height="15" rx="1.2" fill="currentColor" stroke="none"/></svg>'
+          : '<svg viewBox="0 0 24 24"><path d="M7 4.4q0-1.6 1.5-.7l11.4 7q1.1.8 0 1.6l-11.4 7q-1.5.9-1.5-.7z" fill="currentColor" stroke="none"/></svg>';
+        this.playBtn.title = this.run ? this.labels.pause : this.labels.play;
+        this.playBtn.setAttribute('aria-label', this.playBtn.title);
+      }
+      if (this.scaleLabel) this.scaleLabel.textContent = this.zoom.toFixed(1) + '×';
+      this.host.dispatchEvent(new CustomEvent('sphere:zoom', { detail: { zoom: this.zoom } }));
+      if (this.hint) {
+        this.hint.textContent = this.view.length
+          ? this.labels.hint
+          : '没有可展示的数据';
+      }
+    }
+
+    /* ── 导出 ── */
+    exportPNG(opts = {}) {
+      const scale = 2;
+      const w = this.W, h = this.H;
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * scale);
+      c.height = Math.round(h * scale);
+      const g = c.getContext('2d');
+      g.scale(scale, scale);
+      g.fillStyle = this.theme.paper;
+      g.fillRect(0, 0, w, h);
+      g.drawImage(this.sky, 0, 0, w, h);
+      g.drawImage(this.canvas, 0, 0, w, h);
+      const name = (opts.filename || 'avatar-sphere') + '.png';
+      try {
+        const url = c.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (opts.returnDataUrl) return url;
+      } catch (err) {
+        this.toast.textContent = this.labels.noCors;
+        this.toast.hidden = false;
+        this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
+      }
+      return null;
+    }
+
+    destroy() {
+      this.destroyed = true;
+      cancelAnimationFrame(this._raf);
+      if (this._resizeObserver) this._resizeObserver.disconnect();
+      window.removeEventListener('resize', this._onResize);
+      document.removeEventListener('visibilitychange', this._onVis);
+      this.host.innerHTML = '';
+      this.host.classList.remove('as-root');
+    }
+
+    /* ── 载入头像后建精灵 ── */
+    async _sprites() {
+      const theme = this.theme;
+      const queue = this.all.slice();
+      const CONCURRENCY = 6;
+      const cache = new Map();
+      const load = src => new Promise(resolve => {
+        if (cache.has(src)) return resolve(cache.get(src));
+        const attempt = cors => new Promise(done => {
+          const im = new Image();
+          if (cors) im.crossOrigin = 'anonymous';
+          let settled = false;
+          const fin = ok => { if (!settled) { settled = true; done(ok ? im : null); } };
+          im.onload = () => fin(true);
+          im.onerror = () => fin(false);
+          setTimeout(() => fin(false), 12000);
+          im.src = src;
+        });
+        (async () => {
+          let im = await attempt(true);
+          let cors = true;
+          if (!im) { im = await attempt(false); cors = false; }
+          if (im && !cors) this.tainted = true;
+          cache.set(src, im);
+          resolve(im);
+        })();
+      });
+
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < queue.length) {
+          const p = queue[cursor++];
+          const img = p.avatar ? await load(p.avatar) : null;
+          p.sprite = avatarTile(img, p, theme);
+        }
+      };
+      await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+      this.all.forEach(p => { if (!p.sprite) p.sprite = avatarTile(null, p, theme); });
+      this.host.classList.add('is-ready');
+      this.host.dispatchEvent(new CustomEvent('sphere:ready', { detail: this.stats() }));
+      if (this.opts.onReady) this.opts.onReady(this.stats());
+      this.dirty = true;
+    }
+  }
+
+  /* 覆盖 setItems：先建精灵再渲染 */
+  const baseSetItems = AvatarSphere.prototype.setItems;
+  AvatarSphere.prototype.setItems = function (raw) {
+    baseSetItems.call(this, raw);
+    this._sprites();
+    return this;
+  };
+
+  AvatarSphere.version = '1.0.0';
+  AvatarSphere.autoMount = function (selector) {
+    const nodes = [...document.querySelectorAll(selector || '[data-avatar-sphere]')];
+    return nodes.map(node => {
+      if (node.__sphere) return node.__sphere;   // 已手动实例化，不重复挂
+      const opts = {};
+      if (node.dataset.src) opts.url = node.dataset.src;
+      if (node.dataset.theme) opts.theme = node.dataset.theme;
+      if (node.dataset.sizeMode) opts.sizeMode = node.dataset.sizeMode;
+      if (node.dataset.ringMode) opts.ringMode = node.dataset.ringMode;
+      if (node.dataset.json) { try { opts.items = JSON.parse(node.dataset.json); } catch (e) { /* ignore */ } }
+      const inst = new AvatarSphere(node, opts);
+      node.__sphere = inst;
+      return inst;
+    });
+  };
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => AvatarSphere.autoMount());
+    } else {
+      AvatarSphere.autoMount();
+    }
+  }
+  return AvatarSphere;
+});

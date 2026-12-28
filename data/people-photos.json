@@ -1,0 +1,78 @@
+{
+  "generated": "2026-12-27",
+  "note": "照片头像样例：宽高比故意各不相同，用来验证 cover 裁切与圆形遮罩；换成真实 URL 即可。",
+  "people": [
+    {
+      "id": "zhouyanzhou",
+      "name": "周砚舟",
+      "handle": "zhouyanzhou",
+      "group": "mutual",
+      "value": 402,
+      "avatar": "./assets/samples/zhouyanzhou.svg",
+      "url": "https://x.com/zhouyanzhou"
+    },
+    {
+      "id": "aurorabell",
+      "name": "Aurora Bell",
+      "handle": "aurorabell",
+      "group": "followers",
+      "value": 355,
+      "avatar": "./assets/samples/aurorabell.svg",
+      "url": "https://x.com/aurorabell"
+    },
+    {
+      "id": "mengzhao",
+      "name": "蒙昭",
+      "handle": "mengzhao",
+      "group": "mentioned",
+      "value": 318,
+      "avatar": "./assets/samples/mengzhao.svg",
+      "url": "https://x.com/mengzhao"
+    },
+    {
+      "id": "kailind",
+      "name": "Kai Lindqvist",
+      "handle": "kailind",
+      "group": "mutual",
+      "value": 297,
+      "avatar": "./assets/samples/kailind.svg",
+      "url": "https://x.com/kailind"
+    },
+    {
+      "id": "shenli",
+      "name": "沈黎",
+      "handle": "shenli",
+      "group": "mutual",
+      "value": 274,
+      "avatar": "./assets/samples/shenli.svg",
+      "url": "https://x.com/shenli"
+    },
+    {
+      "id": "nooraziz",
+      "name": "Noor Aziz",
+      "handle": "nooraziz",
+      "group": "followers",
+      "value": 251,
+      "avatar": "./assets/samples/nooraziz.svg",
+      "url": "https://x.com/nooraziz"
+    },
+    {
+      "id": "lutingbai",
+      "name": "陆听白",
+      "handle": "lutingbai",
+      "group": "mentioned",
+      "value": 233,
+      "avatar": "./assets/samples/lutingbai.svg",
+      "url": "https://x.com/lutingbai"
+    },
+    {
+      "id": "ivomarek",
+      "name": "Ivo Marek",
+      "handle": "ivomarek",
+      "group": "mutual",
+      "value": 210,
+      "avatar": "./assets/samples/ivomarek.svg",
+      "url": "https://x.com/ivomarek"
+    }
+  ]
+}

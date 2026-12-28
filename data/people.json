@@ -1,0 +1,573 @@
+{
+  "generated": "2026-12-27",
+  "note": "通用样例数据。avatar 为 null 时组件按名字生成双色头像；换成真实头像 URL 即可（跨域导出 PNG 需头像域名开 CORS）。",
+  "people": [
+    {
+      "id": "leewei",
+      "name": "李维",
+      "handle": "leewei",
+      "group": "mutual",
+      "value": 412,
+      "avatar": null,
+      "url": "https://x.com/leewei"
+    },
+    {
+      "id": "aliang_pm",
+      "name": "阿凉",
+      "handle": "aliang_pm",
+      "group": "mutual",
+      "value": 388,
+      "avatar": null,
+      "url": "https://x.com/aliang_pm"
+    },
+    {
+      "id": "kaito_dev",
+      "name": "Kaito",
+      "handle": "kaito_dev",
+      "group": "mutual",
+      "value": 357,
+      "avatar": null,
+      "url": "https://x.com/kaito_dev"
+    },
+    {
+      "id": "zhou_xm",
+      "name": "周小明",
+      "handle": "zhou_xm",
+      "group": "mutual",
+      "value": 341,
+      "avatar": null,
+      "url": "https://x.com/zhou_xm"
+    },
+    {
+      "id": "ninaorl",
+      "name": "Nina Orlova",
+      "handle": "ninaorl",
+      "group": "followers",
+      "value": 329,
+      "avatar": null,
+      "url": "https://x.com/ninaorl"
+    },
+    {
+      "id": "laobai42",
+      "name": "老白",
+      "handle": "laobai42",
+      "group": "mutual",
+      "value": 318,
+      "avatar": null,
+      "url": "https://x.com/laobai42"
+    },
+    {
+      "id": "sofiamarch",
+      "name": "Sofia Marchetti",
+      "handle": "sofiamarch",
+      "group": "mentioned",
+      "value": 305,
+      "avatar": null,
+      "url": "https://x.com/sofiamarch"
+    },
+    {
+      "id": "chenxu_w",
+      "name": "陈叙",
+      "handle": "chenxu_w",
+      "group": "mutual",
+      "value": 296,
+      "avatar": null,
+      "url": "https://x.com/chenxu_w"
+    },
+    {
+      "id": "dkuznetsov",
+      "name": "Dmitri K.",
+      "handle": "dkuznetsov",
+      "group": "mutual",
+      "value": 287,
+      "avatar": null,
+      "url": "https://x.com/dkuznetsov"
+    },
+    {
+      "id": "linzhen_dev",
+      "name": "林榛",
+      "handle": "linzhen_dev",
+      "group": "followers",
+      "value": 279,
+      "avatar": null,
+      "url": "https://x.com/linzhen_dev"
+    },
+    {
+      "id": "yukitnb",
+      "name": "Yuki Tanabe",
+      "handle": "yukitnb",
+      "group": "mutual",
+      "value": 271,
+      "avatar": null,
+      "url": "https://x.com/yukitnb"
+    },
+    {
+      "id": "hanaidris",
+      "name": "Hana Idris",
+      "handle": "hanaidris",
+      "group": "mentioned",
+      "value": 264,
+      "avatar": null,
+      "url": "https://x.com/hanaidris"
+    },
+    {
+      "id": "wutong_ux",
+      "name": "吴桐",
+      "handle": "wutong_ux",
+      "group": "mutual",
+      "value": 258,
+      "avatar": null,
+      "url": "https://x.com/wutong_ux"
+    },
+    {
+      "id": "marcusfeld",
+      "name": "Marcus Feld",
+      "handle": "marcusfeld",
+      "group": "followers",
+      "value": 251,
+      "avatar": null,
+      "url": "https://x.com/marcusfeld"
+    },
+    {
+      "id": "suli_art",
+      "name": "苏梨",
+      "handle": "suli_art",
+      "group": "mutual",
+      "value": 246,
+      "avatar": null,
+      "url": "https://x.com/suli_art"
+    },
+    {
+      "id": "owenpark",
+      "name": "Owen Park",
+      "handle": "owenpark",
+      "group": "mutual",
+      "value": 238,
+      "avatar": null,
+      "url": "https://x.com/owenpark"
+    },
+    {
+      "id": "zhongxiao",
+      "name": "钟晓",
+      "handle": "zhongxiao",
+      "group": "mentioned",
+      "value": 231,
+      "avatar": null,
+      "url": "https://x.com/zhongxiao"
+    },
+    {
+      "id": "elena_rus",
+      "name": "Elena Rus",
+      "handle": "elena_rus",
+      "group": "mutual",
+      "value": 226,
+      "avatar": null,
+      "url": "https://x.com/elena_rus"
+    },
+    {
+      "id": "liangye",
+      "name": "梁野",
+      "handle": "liangye",
+      "group": "followers",
+      "value": 219,
+      "avatar": null,
+      "url": "https://x.com/liangye"
+    },
+    {
+      "id": "tomasvidal",
+      "name": "Tomás Vidal",
+      "handle": "tomasvidal",
+      "group": "mutual",
+      "value": 213,
+      "avatar": null,
+      "url": "https://x.com/tomasvidal"
+    },
+    {
+      "id": "shenyan_io",
+      "name": "沈砚",
+      "handle": "shenyan_io",
+      "group": "mutual",
+      "value": 208,
+      "avatar": null,
+      "url": "https://x.com/shenyan_io"
+    },
+    {
+      "id": "adanwosu",
+      "name": "Ada Nwosu",
+      "handle": "adanwosu",
+      "group": "mentioned",
+      "value": 202,
+      "avatar": null,
+      "url": "https://x.com/adanwosu"
+    },
+    {
+      "id": "guan_an",
+      "name": "顾岸",
+      "handle": "guan_an",
+      "group": "followers",
+      "value": 197,
+      "avatar": null,
+      "url": "https://x.com/guan_an"
+    },
+    {
+      "id": "julianree",
+      "name": "Julian Rée",
+      "handle": "julianree",
+      "group": "mutual",
+      "value": 191,
+      "avatar": null,
+      "url": "https://x.com/julianree"
+    },
+    {
+      "id": "hesai_lab",
+      "name": "何赛",
+      "handle": "hesai_lab",
+      "group": "mutual",
+      "value": 186,
+      "avatar": null,
+      "url": "https://x.com/hesai_lab"
+    },
+    {
+      "id": "mirakovac",
+      "name": "Mira Kovač",
+      "handle": "mirakovac",
+      "group": "followers",
+      "value": 181,
+      "avatar": null,
+      "url": "https://x.com/mirakovac"
+    },
+    {
+      "id": "xufu_type",
+      "name": "徐浮",
+      "handle": "xufu_type",
+      "group": "mutual",
+      "value": 176,
+      "avatar": null,
+      "url": "https://x.com/xufu_type"
+    },
+    {
+      "id": "ravimenon",
+      "name": "Ravi Menon",
+      "handle": "ravimenon",
+      "group": "mentioned",
+      "value": 172,
+      "avatar": null,
+      "url": "https://x.com/ravimenon"
+    },
+    {
+      "id": "chino_",
+      "name": "池野",
+      "handle": "chino_",
+      "group": "mutual",
+      "value": 168,
+      "avatar": null,
+      "url": "https://x.com/chino_"
+    },
+    {
+      "id": "clarabohm",
+      "name": "Clara Böhm",
+      "handle": "clarabohm",
+      "group": "mutual",
+      "value": 163,
+      "avatar": null,
+      "url": "https://x.com/clarabohm"
+    },
+    {
+      "id": "songyi",
+      "name": "宋亦",
+      "handle": "songyi",
+      "group": "followers",
+      "value": 159,
+      "avatar": null,
+      "url": "https://x.com/songyi"
+    },
+    {
+      "id": "noorhaddad",
+      "name": "Noor Haddad",
+      "handle": "noorhaddad",
+      "group": "mutual",
+      "value": 155,
+      "avatar": null,
+      "url": "https://x.com/noorhaddad"
+    },
+    {
+      "id": "ark_fang",
+      "name": "方舟",
+      "handle": "ark_fang",
+      "group": "mutual",
+      "value": 151,
+      "avatar": null,
+      "url": "https://x.com/ark_fang"
+    },
+    {
+      "id": "emilsr",
+      "name": "Emil Sørensen",
+      "handle": "emilsr",
+      "group": "mentioned",
+      "value": 147,
+      "avatar": null,
+      "url": "https://x.com/emilsr"
+    },
+    {
+      "id": "yelan_dev",
+      "name": "叶澜",
+      "handle": "yelan_dev",
+      "group": "mutual",
+      "value": 143,
+      "avatar": null,
+      "url": "https://x.com/yelan_dev"
+    },
+    {
+      "id": "paologreco",
+      "name": "Paolo Greco",
+      "handle": "paologreco",
+      "group": "followers",
+      "value": 139,
+      "avatar": null,
+      "url": "https://x.com/paologreco"
+    },
+    {
+      "id": "zhengsu",
+      "name": "郑苏",
+      "handle": "zhengsu",
+      "group": "mutual",
+      "value": 135,
+      "avatar": null,
+      "url": "https://x.com/zhengsu"
+    },
+    {
+      "id": "anyapetrov",
+      "name": "Anya Petrov",
+      "handle": "anyapetrov",
+      "group": "mutual",
+      "value": 132,
+      "avatar": null,
+      "url": "https://x.com/anyapetrov"
+    },
+    {
+      "id": "chengye_",
+      "name": "程野",
+      "handle": "chengye_",
+      "group": "mentioned",
+      "value": 128,
+      "avatar": null,
+      "url": "https://x.com/chengye_"
+    },
+    {
+      "id": "lucasmeyer",
+      "name": "Lucas Meyer",
+      "handle": "lucasmeyer",
+      "group": "followers",
+      "value": 125,
+      "avatar": null,
+      "url": "https://x.com/lucasmeyer"
+    },
+    {
+      "id": "bailu_",
+      "name": "白露",
+      "handle": "bailu_",
+      "group": "mutual",
+      "value": 121,
+      "avatar": null,
+      "url": "https://x.com/bailu_"
+    },
+    {
+      "id": "inesduarte",
+      "name": "Ines Duarte",
+      "handle": "inesduarte",
+      "group": "mutual",
+      "value": 118,
+      "avatar": null,
+      "url": "https://x.com/inesduarte"
+    },
+    {
+      "id": "kenjimori",
+      "name": "Kenji Mori",
+      "handle": "kenjimori",
+      "group": "mentioned",
+      "value": 114,
+      "avatar": null,
+      "url": "https://x.com/kenjimori"
+    },
+    {
+      "id": "xiazhi_ui",
+      "name": "夏至",
+      "handle": "xiazhi_ui",
+      "group": "mutual",
+      "value": 111,
+      "avatar": null,
+      "url": "https://x.com/xiazhi_ui"
+    },
+    {
+      "id": "freyalind",
+      "name": "Freya Lind",
+      "handle": "freyalind",
+      "group": "followers",
+      "value": 108,
+      "avatar": null,
+      "url": "https://x.com/freyalind"
+    },
+    {
+      "id": "xiean",
+      "name": "谢岸",
+      "handle": "xiean",
+      "group": "mutual",
+      "value": 105,
+      "avatar": null,
+      "url": "https://x.com/xiean"
+    },
+    {
+      "id": "omarfaruk",
+      "name": "Omar Faruk",
+      "handle": "omarfaruk",
+      "group": "mutual",
+      "value": 101,
+      "avatar": null,
+      "url": "https://x.com/omarfaruk"
+    },
+    {
+      "id": "yinhe_",
+      "name": "尹禾",
+      "handle": "yinhe_",
+      "group": "mentioned",
+      "value": 98,
+      "avatar": null,
+      "url": "https://x.com/yinhe_"
+    },
+    {
+      "id": "tessaroux",
+      "name": "Tessa Roux",
+      "handle": "tessaroux",
+      "group": "followers",
+      "value": 95,
+      "avatar": null,
+      "url": "https://x.com/tessaroux"
+    },
+    {
+      "id": "luyoufang",
+      "name": "陆游方",
+      "handle": "luyoufang",
+      "group": "mutual",
+      "value": 92,
+      "avatar": null,
+      "url": "https://x.com/luyoufang"
+    },
+    {
+      "id": "ilyasok",
+      "name": "Ilya Sokolov",
+      "handle": "ilyasok",
+      "group": "mutual",
+      "value": 89,
+      "avatar": null,
+      "url": "https://x.com/ilyasok"
+    },
+    {
+      "id": "wenyan_",
+      "name": "温言",
+      "handle": "wenyan_",
+      "group": "mentioned",
+      "value": 86,
+      "avatar": null,
+      "url": "https://x.com/wenyan_"
+    },
+    {
+      "id": "mayachen",
+      "name": "Maya Chen",
+      "handle": "mayachen",
+      "group": "followers",
+      "value": 83,
+      "avatar": null,
+      "url": "https://x.com/mayachen"
+    },
+    {
+      "id": "xingye",
+      "name": "邢野",
+      "handle": "xingye",
+      "group": "mutual",
+      "value": 80,
+      "avatar": null,
+      "url": "https://x.com/xingye"
+    },
+    {
+      "id": "brunoalves",
+      "name": "Bruno Alves",
+      "handle": "brunoalves",
+      "group": "mutual",
+      "value": 77,
+      "avatar": null,
+      "url": "https://x.com/brunoalves"
+    },
+    {
+      "id": "jianning",
+      "name": "简宁",
+      "handle": "jianning",
+      "group": "mentioned",
+      "value": 74,
+      "avatar": null,
+      "url": "https://x.com/jianning"
+    },
+    {
+      "id": "sanaq",
+      "name": "Sana Qureshi",
+      "handle": "sanaq",
+      "group": "followers",
+      "value": 71,
+      "avatar": null,
+      "url": "https://x.com/sanaq"
+    },
+    {
+      "id": "peiran",
+      "name": "裴然",
+      "handle": "peiran",
+      "group": "mutual",
+      "value": 68,
+      "avatar": null,
+      "url": "https://x.com/peiran"
+    },
+    {
+      "id": "nicolasroy",
+      "name": "Nicolas Roy",
+      "handle": "nicolasroy",
+      "group": "mutual",
+      "value": 65,
+      "avatar": null,
+      "url": "https://x.com/nicolasroy"
+    },
+    {
+      "id": "cenxi",
+      "name": "岑溪",
+      "handle": "cenxi",
+      "group": "mentioned",
+      "value": 62,
+      "avatar": null,
+      "url": "https://x.com/cenxi"
+    },
+    {
+      "id": "aikosato",
+      "name": "Aiko Sato",
+      "handle": "aikosato",
+      "group": "followers",
+      "value": 59,
+      "avatar": null,
+      "url": "https://x.com/aikosato"
+    },
+    {
+      "id": "helan_",
+      "name": "贺兰",
+      "handle": "helan_",
+      "group": "mutual",
+      "value": 56,
+      "avatar": null,
+      "url": "https://x.com/helan_"
+    },
+    {
+      "id": "vera_ilic",
+      "name": "Vera Ilic",
+      "handle": "vera_ilic",
+      "group": "mutual",
+      "value": 53,
+      "avatar": null,
+      "url": "https://x.com/vera_ilic"
+    }
+  ]
+}
