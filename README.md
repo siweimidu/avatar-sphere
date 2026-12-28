@@ -3,6 +3,8 @@
 零依赖的头像球组件：把一组人（头像 / 名字 / 互动次数）铺在一颗会滚动的球面上，可拖、可缩、可搜、可点。
 全部是 **Canvas 2D** 的算术，没有 WebGL、没有 Three.js、没有框架。
 
+**线上地址：https://siweimidu.github.io/avatar-sphere/**（GitHub Pages，单文件版）
+
 | 指标 | 实测值 |
 |---|---|
 | 依赖 | 0（原生 JS + CSS） |
