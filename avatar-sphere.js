@@ -141,6 +141,40 @@
     groups: ['#d97757', '#8ca06f', '#a99bf0', '#d9a15f', '#79b0bd', '#c987a0'],
   };
 
+  /* 额外色板：与页面 data-palette 对应 */
+  const PALETTES = {
+    light: LIGHT,
+    dark: DARK,
+    forest: {
+      paper: '#0e241d', ballHi: '#1d4a3a', ballMid: '#123529', ballLo: '#0a2119', ballRim: '#2a5c49',
+      shadow: 'rgba(0,0,0,.55)', shadeHi: 'rgba(255,255,255,.08)', shadeLo: 'rgba(0,0,0,.46)',
+      halo: 'rgba(232,196,106,.50)', halo2: 'rgba(120,190,150,.36)', dot: '#e8c46a',
+      ring: 'rgba(10,28,22,.92)', tile: '#174032', tileInk: '#f3ead2', ink: '#f3ead2', accent: '#e8c46a',
+      far: 0.16, near: 1, groups: ['#e8c46a', '#7fc8a2', '#6fb3c9', '#d9a15f', '#c987a0', '#a99bf0'],
+    },
+    sun: {
+      paper: '#fff5e6', ballHi: '#fff0d6', ballMid: '#fbe0b4', ballLo: '#efc488', ballRim: '#d9a45f',
+      shadow: 'rgba(150,90,30,.24)', shadeHi: 'rgba(255,255,255,.24)', shadeLo: 'rgba(150,84,20,.30)',
+      halo: 'rgba(217,119,47,.38)', halo2: 'rgba(196,150,60,.30)', dot: '#d9772f',
+      ring: 'rgba(255,250,240,.94)', tile: '#fffaf0', tileInk: '#3a2410', ink: '#4a2f14', accent: '#d9772f',
+      far: 0.10, near: 1, groups: ['#d9772f', '#b08a2e', '#c96442', '#8a7bc8', '#4f7a86', '#9c6b7a'],
+    },
+    ocean: {
+      paper: '#eef5f7', ballHi: '#f7fcfd', ballMid: '#dcecf1', ballLo: '#b9d4de', ballRim: '#8fb4c2',
+      shadow: 'rgba(40,80,100,.24)', shadeHi: 'rgba(255,255,255,.24)', shadeLo: 'rgba(30,70,90,.30)',
+      halo: 'rgba(56,130,160,.36)', halo2: 'rgba(201,100,66,.28)', dot: '#2f7f9e',
+      ring: 'rgba(250,254,255,.94)', tile: '#f7fcfd', tileInk: '#17323d', ink: '#1f3d49', accent: '#2f7f9e',
+      far: 0.10, near: 1, groups: ['#2f7f9e', '#c96442', '#788c5d', '#8a7bc8', '#b0762e', '#9c6b7a'],
+    },
+    rose: {
+      paper: '#fbf1ee', ballHi: '#fff8f5', ballMid: '#f6e0d8', ballLo: '#e3c2b5', ballRim: '#cfa392',
+      shadow: 'rgba(120,60,40,.24)', shadeHi: 'rgba(255,255,255,.24)', shadeLo: 'rgba(110,50,30,.28)',
+      halo: 'rgba(201,100,66,.38)', halo2: 'rgba(160,90,120,.28)', dot: '#c96442',
+      ring: 'rgba(255,250,247,.94)', tile: '#fff9f6', tileInk: '#3a221a', ink: '#4a2a20', accent: '#c96442',
+      far: 0.10, near: 1, groups: ['#c96442', '#a0607a', '#788c5d', '#b0762e', '#4f7a86', '#8a7bc8'],
+    },
+  };
+
   const DEFAULTS = {
     items: null,
     url: null,
@@ -154,6 +188,11 @@
     minZoom: 0.62,
     maxZoom: 3.6,
     theme: 'light',           // light | dark
+    layoutMode: 'sphere',     // sphere | rings
+    showLabels: false,        // 显示名字
+    showCounts: false,        // 显示互动分
+    showRank: false,          // 前三名金色描边 + 名次徽章
+    owner: null,              // rings 视图中心人物 { name, handle, avatar }
     maxItems: 2500,
     groupColors: null,
     groupLabels: null,
@@ -312,6 +351,8 @@
       this.autoPrev = null;
       this.velocity = [0, 0];
       this.sweep = 0;
+      this.ringSpin = 0;
+      this.ownerSprite = null;
       this.zoom = this.opts.zoom;
       this.run = this.opts.autoRotate && !reduced();
       this.dirty = true;
@@ -349,11 +390,13 @@
 
     /* ── 主题 ── */
     _theme() {
-      const base = this.opts.theme === 'dark' ? DARK : LIGHT;
+      const picked = PALETTES[this.opts.theme] || (this.opts.theme === 'dark' ? DARK : LIGHT);
+      const base = Object.assign({}, LIGHT, picked);
       const cs = getComputedStyle(this.host);
-      const g = (n, d) => (cs.getPropertyValue(n).trim() || d);
+      // 画布配色以内置调色板为准，避免 data-theme 切换时序读到上一套 --as-* 变量
+      const g = (n, d) => d;
       const groups = this.opts.groupColors || base.groups;
-      return {
+      const out = {
         paper: g('--as-paper', base.paper),
         ballHi: g('--as-ball-hi', base.ballHi),
         ballMid: g('--as-ball-mid', base.ballMid),
@@ -374,6 +417,8 @@
         near: base.near,
         groups,
       };
+      out.dark = picked === DARK || picked.dark === true || this.opts.theme === 'dark' || this.opts.theme === 'forest';
+      return out;
     }
 
     /* ── DOM ── */
@@ -386,7 +431,7 @@
     _build() {
       const host = this.host;
       host.classList.add('as-root');
-      host.setAttribute('data-theme', this.opts.theme === 'dark' ? 'dark' : 'light');
+      host.setAttribute('data-theme', this.theme.dark ? 'dark' : 'light');
       host.innerHTML = '';
       this.sky = this._el('canvas', 'as-sky', host);
       this.sky.setAttribute('aria-hidden', 'true');
@@ -823,6 +868,7 @@
     /* ── 渲染 ── */
     _render() {
       const c = this.ctx;
+      if (this.opts.layoutMode === 'rings') { this._renderRings(c); return; }
       const r = this.R * this.zoom;
       const q = this.orientation;
       const b = r * 1.42 + 60;
@@ -886,6 +932,7 @@
       }
       this.painted = front;
       this._shade(c, r);
+      this._drawSphereLabels(c, front);
 
       // 悬停 / 选中的弹性放大（欠阻尼弹簧，带一点点过冲）
       if (enlarged) {
@@ -920,6 +967,283 @@
         c.stroke();
         c.restore();
       }
+    }
+
+    /* ── 标注：名字 / 分数 / 名次 ── */
+    _shortName(s, max) {
+      s = String(s || '');
+      return s.length > max ? s.slice(0, max - 1) + '…' : s;
+    }
+    _fmtScore(v) {
+      v = Number(v) || 0;
+      return Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1);
+    }
+    _rankMap() {
+      const sorted = this.all.slice().sort((a, b) => b.value - a.value);
+      const m = new Map();
+      sorted.forEach((p, i) => m.set(p, i + 1));
+      return m;
+    }
+    _drawRankBadge(c, x, y, rad, rank, alpha) {
+      c.save();
+      c.globalAlpha = alpha === undefined ? 1 : alpha;
+      c.beginPath();
+      c.arc(x, y, rad, 0, TAU);
+      c.fillStyle = '#e0aa4b';
+      c.shadowColor = 'rgba(90,60,10,.35)';
+      c.shadowBlur = rad * 0.6;
+      c.shadowOffsetY = rad * 0.16;
+      c.fill();
+      c.shadowColor = 'transparent';
+      c.shadowBlur = 0;
+      c.shadowOffsetY = 0;
+      c.lineWidth = Math.max(1, rad * 0.14);
+      c.strokeStyle = '#fff7e2';
+      c.stroke();
+      c.fillStyle = '#3a2606';
+      c.font = '700 ' + (rad * 1.22).toFixed(1) + 'px Poppins, ui-sans-serif, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(String(rank), x, y + rad * 0.06);
+      c.restore();
+    }
+    _drawSphereLabels(c, front) {
+      const o = this.opts;
+      if (!o.showLabels && !o.showCounts && !o.showRank) return;
+      const theme = this.theme;
+      const ranks = this._rankMap();
+      c.save();
+      c.textAlign = 'center';
+      c.textBaseline = 'top';
+      c.lineJoin = 'round';
+      for (const f of front) {
+        if (f.z < 0.5) continue;
+        const alpha = clamp((f.z - 0.45) / 0.32, 0, 1) * f.edge;
+        if (alpha < 0.06) continue;
+        const { p, px, py, radius: s } = f;
+        const rank = ranks.get(p) || 0;
+        if (o.showRank && rank >= 1 && rank <= 3) {
+          this._drawRankBadge(c, px + s * 0.62, py - s * 0.62, Math.max(8, s * 0.34), rank, alpha);
+        }
+        let y = py + s + Math.max(4, s * 0.14);
+        if (o.showLabels) {
+          const fs = Math.max(10, Math.min(15, s * 0.42));
+          const label = this._shortName(p.name || p.handle || '', 10);
+          c.globalAlpha = alpha;
+          c.font = '500 ' + fs.toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
+          c.strokeStyle = theme.paper;
+          c.lineWidth = Math.max(2.5, fs * 0.34);
+          c.strokeText(label, px, y);
+          c.fillStyle = theme.dark ? '#f5efe0' : '#2b2417';
+          c.fillText(label, px, y);
+          y += fs + 2;
+        }
+        if (o.showCounts) {
+          const fs2 = Math.max(9, Math.min(12, s * 0.32));
+          const txt = this._fmtScore(p.value) + ' 分';
+          c.globalAlpha = alpha * 0.9;
+          c.font = '500 ' + fs2.toFixed(1) + 'px "Geist Mono", ui-monospace, Menlo, monospace';
+          c.strokeStyle = theme.paper;
+          c.lineWidth = Math.max(2, fs2 * 0.34);
+          c.strokeText(txt, px, y);
+          c.fillStyle = theme.accent;
+          c.fillText(txt, px, y);
+        }
+      }
+      c.restore();
+    }
+
+    /* ── 同心圆环视图（参考 xcircle：你居中，分数越高越靠内） ── */
+    _ringCaps(n) {
+      if (n <= 8) return [8];
+      if (n <= 24) return [8, 16];
+      return [9, 16, 25];
+    }
+    _renderRings(c) {
+      const theme = this.theme;
+      const w = this.W, h = this.H, cx = this.cx, cy = this.cy;
+      c.clearRect(0, 0, w, h);
+      c.save();
+      c.fillStyle = theme.paper;
+      c.fillRect(0, 0, w, h);
+      // 中心柔光
+      const glow = c.createRadialGradient(cx, cy, 0, cx, cy, Math.min(w, h) * 0.62);
+      glow.addColorStop(0, theme.dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.75)');
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = glow;
+      c.fillRect(0, 0, w, h);
+
+      const items = this.view.slice().sort((a, b) => b.value - a.value);
+      const n = items.length;
+      const caps = this._ringCaps(n);
+      const A = Math.min(w, h) * 0.46 * clamp(this.zoom, 0.5, 1.55);
+      const fracs = caps.length === 1 ? [0.70] : caps.length === 2 ? [0.42, 0.78] : [0.34, 0.62, 0.92];
+      const ringScale = [1, 0.86, 0.74];
+      const ranks = this._rankMap();
+      const rings = [];
+      let cursor = 0;
+      let prevSize = Infinity;
+      caps.forEach((cap, idx) => {
+        const list = items.slice(cursor, cursor + cap);
+        cursor += cap;
+        const rr = A * fracs[idx];
+        const spacing = 2 * Math.PI * rr / Math.max(1, list.length);
+        const scale = ringScale[Math.min(idx, ringScale.length - 1)];
+        const own = Math.min(spacing * 0.42, rr * 0.30);
+        const size = Math.min(own, prevSize * scale);
+        prevSize = size;
+        rings.push({ idx, rr, list, size });
+      });
+
+      // 轨道圆环
+      for (const ring of rings) {
+        c.save();
+        c.beginPath();
+        c.arc(cx, cy, ring.rr, 0, TAU);
+        c.strokeStyle = theme.halo;
+        c.lineWidth = Math.max(1, A * 0.004);
+        c.stroke();
+        c.restore();
+      }
+
+      // 中心：你
+      const inner = rings[0];
+      const ownerR = Math.min(A * 0.155, Math.max(18, inner ? inner.rr - inner.size - 8 : A * 0.3));
+      if (this.ownerSprite) {
+        c.save();
+        c.beginPath();
+        c.arc(cx, cy, ownerR + 3, 0, TAU);
+        c.fillStyle = theme.accent;
+        c.fill();
+        c.beginPath();
+        c.arc(cx, cy, ownerR + 1.5, 0, TAU);
+        c.fillStyle = theme.paper;
+        c.fill();
+        c.drawImage(this.ownerSprite[0], cx - ownerR, cy - ownerR, ownerR * 2, ownerR * 2);
+        // “你”角标
+        const pr = Math.max(10, ownerR * 0.36);
+        c.beginPath();
+        c.arc(cx, cy + ownerR * 0.86, pr, 0, TAU);
+        c.fillStyle = theme.accent;
+        c.fill();
+        c.fillStyle = '#fffaf2';
+        c.font = '600 ' + (pr * 1.05).toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('你', cx, cy + ownerR * 0.86 + pr * 0.05);
+        c.restore();
+      } else {
+        c.save();
+        c.beginPath();
+        c.arc(cx, cy, ownerR, 0, TAU);
+        c.fillStyle = theme.accent;
+        c.fill();
+        c.fillStyle = '#fffaf2';
+        c.font = '600 ' + (ownerR * 0.8).toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('你', cx, cy);
+        c.restore();
+      }
+
+      // 头像
+      const painted = [];
+      const labels = [];
+      for (const ring of rings) {
+        const cnt = ring.list.length;
+        if (!cnt) continue;
+        const start = -Math.PI / 2 + this.ringSpin + (ring.idx ? Math.PI / cnt : 0);
+        ring.list.forEach((p, i) => {
+          if (!p.sprite) return;
+          const ang = start + i * TAU / cnt;
+          const px = cx + ring.rr * Math.cos(ang);
+          const py = cy + ring.rr * Math.sin(ang);
+          const s = Math.max(0.4, ring.size * this._introScale(p));
+          const rank = ranks.get(p) || 0;
+          const gold = this.opts.showRank && rank >= 1 && rank <= 3;
+          painted.push({ p, px, py, z: 1, radius: s, edge: 1, dx: 1, dy: 1, sh: 0, rank, gold });
+          labels.push({ p, px, py, s, rank, gold });
+        });
+      }
+      // 悬停/选中者最后画、放大
+      painted.sort((a, b) => (a.p === this.hot || a.p === this.selected ? 1 : 0) - (b.p === this.hot || b.p === this.selected ? 1 : 0));
+      for (const o of painted) {
+        const { p, px, py, rank, gold } = o;
+        const isHot = p === this.hot || p === this.selected;
+        const s = o.radius * (isHot ? clamp(this.hotScale, 1, 1.5) : 1);
+        c.save();
+        if (isHot) {
+          c.shadowColor = 'rgba(60,45,25,.28)';
+          c.shadowBlur = 18;
+          c.shadowOffsetY = 5;
+        }
+        // 外圈描边
+        c.beginPath();
+        c.arc(px, py, s + (gold ? Math.max(2, s * 0.09) : Math.max(1.5, s * 0.045)), 0, TAU);
+        c.fillStyle = gold ? '#e0aa4b' : (this.groupColor.get(p.group) || theme.accent);
+        c.fill();
+        c.shadowColor = 'transparent';
+        c.shadowBlur = 0;
+        c.shadowOffsetY = 0;
+        c.beginPath();
+        c.arc(px, py, s + 1, 0, TAU);
+        c.fillStyle = theme.paper;
+        c.fill();
+        c.beginPath();
+        c.arc(px, py, s, 0, TAU);
+        c.clip();
+        c.drawImage(p.sprite[0], px - s, py - s, s * 2, s * 2);
+        c.restore();
+        if (gold) {
+          this._drawRankBadge(c, px + s * 0.7, py - s * 0.7, Math.max(9, s * 0.4), rank, 1);
+        }
+      }
+      // 名字 / 分数
+      c.save();
+      c.textAlign = 'center';
+      c.textBaseline = 'top';
+      c.lineJoin = 'round';
+      for (const l of labels) {
+        let y = l.py + l.s + Math.max(3, l.s * 0.14);
+        if (this.opts.showLabels) {
+          const fs = Math.max(10, Math.min(14, l.s * 0.5));
+          const label = this._shortName(l.p.name || l.p.handle || '', 9);
+          c.font = '500 ' + fs.toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
+          c.strokeStyle = theme.paper;
+          c.lineWidth = Math.max(2.5, fs * 0.36);
+          c.strokeText(label, l.px, y);
+          c.fillStyle = theme.dark ? '#f5efe0' : '#2b2417';
+          c.fillText(label, l.px, y);
+          y += fs + 1;
+        }
+        if (this.opts.showCounts) {
+          const fs2 = Math.max(9, Math.min(11, l.s * 0.4));
+          const txt = this._fmtScore(l.p.value) + ' 分';
+          c.font = '500 ' + fs2.toFixed(1) + 'px "Geist Mono", ui-monospace, Menlo, monospace';
+          c.strokeStyle = theme.paper;
+          c.lineWidth = Math.max(2, fs2 * 0.36);
+          c.strokeText(txt, l.px, y);
+          c.fillStyle = theme.accent;
+          c.fillText(txt, l.px, y);
+        }
+      }
+      c.restore();
+      // 涟漪
+      for (let i = this.ripples.length - 1; i >= 0; i--) {
+        const rp = this.ripples[i];
+        const t = (performance.now() - rp.t) / 620;
+        if (t >= 1) { this.ripples.splice(i, 1); continue; }
+        c.save();
+        c.globalAlpha = (1 - t) * 0.55;
+        c.strokeStyle = theme.accent;
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(rp.x, rp.y, rp.r * (0.6 + t * 2.4), 0, TAU);
+        c.stroke();
+        c.restore();
+      }
+      c.restore();
+      this.painted = painted;
     }
 
     _introScale(p) {
@@ -1042,7 +1366,12 @@
           this.velocity = [this.velocity[0] * decay, this.velocity[1] * decay];
           this.jellyVel += (clamp(speed, 0, 1.6) - this.jelly) * 42 * dt;
         } else if (this.run && now > this.freeze && !document.hidden) {
-          this._autoRoll(dt);
+          if (this.opts.layoutMode === 'rings') {
+            this.ringSpin = (this.ringSpin + this.opts.sweep * dt) % TAU;
+            this.dirty = true;
+          } else {
+            this._autoRoll(dt);
+          }
           this.jellyVel += (0 - this.jelly) * 42 * dt;
         } else {
           this.jellyVel += (0 - this.jelly) * 42 * dt;
@@ -1108,6 +1437,25 @@
       this.dirty = true;
       return this;
     }
+    setTheme(name) {
+      this.opts.theme = name || 'light';
+      this.theme = this._theme();
+      this.host.setAttribute('data-theme', this.theme.dark ? 'dark' : 'light');
+      this.tainted = false;
+      this._paintSky();
+      this._sprites();
+      this.dirty = true;
+      return this;
+    }
+    setLayout(mode) {
+      this.opts.layoutMode = mode === 'rings' ? 'rings' : 'sphere';
+      this.selected = null;
+      this.focus = null;
+      this.velocity = [0, 0];
+      if (this.card) this.card.hidden = true;
+      this.dirty = true;
+      return this;
+    }
     setZoom(z) {
       this.zoom = clamp(z, this.opts.minZoom, this.opts.maxZoom);
       this._paintSky();
@@ -1118,6 +1466,7 @@
     reset(silent) {
       this.velocity = [0, 0];
       this.sweep = 0;
+      this.ringSpin = 0;
       this.autoPrev = null;
       this.orientation = this._initial(this.view.length);
       this.zoom = this.opts.zoom;
@@ -1376,7 +1725,8 @@
         for (let i = 0; i < count; i++) {
           if (failure || this.destroyed) throw failure || new Error('DESTROYED');
           const t = i / (count - 1), yaw = TAU * t;
-          this.orientation = i === count - 1 ? q0 : qMul(qMul(qAxis(1, 0, 0, .55 * Math.sin(2 * yaw)), qAxis(0, 1, 0, yaw)), q0);
+          if (this.opts.layoutMode === 'rings') this.ringSpin = i === count - 1 ? 0 : TAU * t;
+          else this.orientation = i === count - 1 ? q0 : qMul(qMul(qAxis(1, 0, 0, .55 * Math.sin(2 * yaw)), qAxis(0, 1, 0, yaw)), q0);
           this.zoom = zoom;
           this._render();
           g.fillStyle = this.theme.paper;
@@ -1512,7 +1862,8 @@
           const yaw = TAU * t;
           const pitch = 0.55 * Math.sin(2 * yaw);
           const path = qMul(qAxis(1, 0, 0, pitch), qAxis(0, 1, 0, yaw));
-          this.orientation = qMul(path, q0);
+          if (this.opts.layoutMode === 'rings') this.ringSpin = t >= 1 ? 0 : TAU * t;
+          else this.orientation = qMul(path, q0);
           this._render();
           draw();
           if (opts.onProgress) opts.onProgress(t);
@@ -1520,6 +1871,7 @@
             requestAnimationFrame(tick);
           } else {
             this.orientation = q0;
+            this.ringSpin = 0;
             this._render();
             draw();
             setTimeout(() => { try { rec.stop(); } catch (e) { finish(false); } }, 120);
@@ -1577,6 +1929,14 @@
       };
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
       this.all.forEach(p => { if (!p.sprite) p.sprite = avatarTile(null, p, theme); });
+      const owner = this.opts.owner;
+      if (owner && (owner.avatar || owner.handle)) {
+        const osrc = owner.avatar || ('https://unavatar.io/x/' + encodeURIComponent(owner.handle || ''));
+        const oimg = await load(osrc);
+        this.ownerSprite = avatarTile(oimg, { name: owner.name || owner.handle || '你', handle: owner.handle || '' }, theme);
+      } else {
+        this.ownerSprite = null;
+      }
       this.host.classList.add('is-ready');
       this.host.dispatchEvent(new CustomEvent('sphere:ready', { detail: this.stats() }));
       if (this.opts.onReady) this.opts.onReady(this.stats());

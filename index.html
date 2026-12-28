@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>互动星球</title>
-<meta name="description" content="输入 X handle，按公开帖子里的回复与提及计算互动分，生成一颗会滚动的互动星球。">
+<meta name="description" content="输入 X handle，按公开帖子里的回复与提及计算互动分，生成一颗会滚动的互动星球，或一张你居中的互动圆环。">
 <meta name="theme-color" content="#faf9f5">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23efe9dc' stroke='%23c9c0ac'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23c96442'/%3E%3C/svg%3E">
 <style id="as-fonts">
@@ -729,68 +729,58 @@
 :root{
   --paper:#faf9f5; --surface:#fffefb; --ink:#28261b; --ink2:#3d3929; --muted:#6e6d68;
   --faint:#9b988c; --line:#e3e0d4; --line2:#dad9d4; --accent:#c96442;
+  --card-a:#fffefb; --card-b:#f8f6ee; --card-c:#f1eee3; --chip:#fffefb; --shadow-col:60,45,25;
   --serif:Newsreader,Georgia,"Songti SC","Source Han Serif SC",serif;
   --sans:Poppins,ui-sans-serif,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   --mono:"Geist Mono",ui-monospace,Menlo,monospace;
   --ease:cubic-bezier(.2,1,.3,1);
 }
+body[data-palette="dark"]{--paper:#262624;--surface:#2f2f2c;--ink:#f1ede2;--ink2:#d9d4c7;--muted:#a8a396;--faint:#807b6f;--line:#3b3b36;--line2:#464640;--accent:#d97757;--card-a:#34342f;--card-b:#2c2c28;--card-c:#232320;--chip:#34342f;--shadow-col:0,0,0}
+body[data-palette="forest"]{--paper:#0e241d;--surface:#153328;--ink:#f3ead2;--ink2:#d9e5d5;--muted:#9db5a5;--faint:#6f8a7b;--line:#21463a;--line2:#2a5546;--accent:#e8c46a;--card-a:#17382d;--card-b:#112b22;--card-c:#0c211a;--chip:#1b3d31;--shadow-col:0,0,0}
+body[data-palette="sun"]{--paper:#fff5e6;--surface:#fffaf2;--ink:#3a2410;--ink2:#5a3d1e;--muted:#8a6a44;--faint:#b08e63;--line:#f0dcc0;--line2:#e5cba6;--accent:#d9772f;--card-a:#fffaf0;--card-b:#fdf0da;--card-c:#f8e2c2;--chip:#fff8ec;--shadow-col:150,90,30}
+body[data-palette="ocean"]{--paper:#eef5f7;--surface:#f7fcfd;--ink:#17323d;--ink2:#284b59;--muted:#5a7a86;--faint:#88a3ad;--line:#d5e3e8;--line2:#c2d7de;--accent:#2f7f9e;--card-a:#f9fdfe;--card-b:#e9f3f6;--card-c:#d8e9ee;--chip:#f2f9fb;--shadow-col:40,80,100}
+body[data-palette="rose"]{--paper:#fbf1ee;--surface:#fff9f6;--ink:#3a221a;--ink2:#5a3528;--muted:#8a6457;--faint:#b08e80;--line:#f0d9d0;--line2:#e5c7bb;--accent:#c96442;--card-a:#fffaf8;--card-b:#f9eae4;--card-c:#f1d9cf;--chip:#fff5f1;--shadow-col:120,60,40}
 *{box-sizing:border-box}
 html,body{min-height:100%}
 body{
-  margin:0; padding:26px 20px 36px; background:var(--paper); color:var(--ink2);
+  margin:0; padding:24px 20px 44px; background:var(--paper); color:var(--ink2);
   font-family:var(--sans); font-size:14px; line-height:1.5;
   -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
   display:flex; justify-content:center;
+  transition:background-color .35s var(--ease),color .35s var(--ease);
 }
 button,input{font:inherit;color:inherit}
 ::selection{background:#f4e0d5;color:var(--ink)}
-
 .app{width:min(1020px,100%);display:flex;flex-direction:column;gap:14px}
 
 /* ── 顶栏：输入 handle ── */
 .lookup{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-.brand{
-  font-family:var(--serif);font-weight:400;font-size:24px;letter-spacing:-.01em;
-  color:var(--ink);white-space:nowrap;display:flex;align-items:baseline;gap:8px;
-}
+.brand{font-family:var(--serif);font-weight:400;font-size:24px;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;display:flex;align-items:baseline;gap:8px}
 .brand i{font-style:normal;font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
 .field{
-  flex:1;min-width:260px;display:flex;align-items:center;gap:6px;
-  height:46px;padding:4px 4px 4px 16px;border-radius:999px;
+  flex:1;min-width:260px;display:flex;align-items:center;gap:6px;height:46px;padding:4px 4px 4px 16px;border-radius:999px;
   background:var(--surface);border:1px solid var(--line2);
-  box-shadow:0 1px 2px rgba(60,45,25,.05),0 8px 22px -14px rgba(60,45,25,.25);
-  transition:border-color .2s var(--ease),box-shadow .2s var(--ease);
+  box-shadow:0 1px 2px rgba(var(--shadow-col),.05),0 8px 22px -14px rgba(var(--shadow-col),.25);
+  transition:border-color .2s var(--ease),box-shadow .2s var(--ease),background-color .35s var(--ease);
 }
-.field:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px rgba(201,100,66,.12),0 8px 22px -14px rgba(60,45,25,.25)}
+.field:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px rgba(201,100,66,.12),0 8px 22px -14px rgba(var(--shadow-col),.25)}
 .field .at{color:var(--faint);font-family:var(--serif);font-size:18px;margin-right:2px}
-.field input{
-  flex:1;min-width:0;height:100%;border:0;outline:none;background:none;
-  font-size:14.5px;letter-spacing:.01em;color:var(--ink);
-}
+.field input{flex:1;min-width:0;height:100%;border:0;outline:none;background:none;font-size:14.5px;letter-spacing:.01em;color:var(--ink)}
 .field input::placeholder{color:var(--faint)}
-.go{
-  height:38px;padding:0 20px;border:0;border-radius:999px;cursor:pointer;
-  background:var(--ink);color:var(--paper);font-size:13px;letter-spacing:.02em;
-  transition:background .16s linear,transform .2s cubic-bezier(.18,1.28,.34,1);
-  white-space:nowrap;
-}
+.go{height:38px;padding:0 20px;border:0;border-radius:999px;cursor:pointer;background:var(--ink);color:var(--paper);font-size:13px;letter-spacing:.02em;transition:background .16s linear,transform .2s cubic-bezier(.18,1.28,.34,1);white-space:nowrap}
 .go:hover{background:var(--accent)}
 .go:active{transform:scale(.95)}
 .go[disabled]{opacity:.55;cursor:progress}
 
 /* ── 卡片 ── */
 .card{
-  position:relative;display:flex;flex-direction:column;overflow:hidden;
-  border-radius:28px;border:1px solid var(--line);
-  background:radial-gradient(120% 90% at 62% 30%,#fffefb 0%,#f8f6ee 44%,#f1eee3 100%);
-  box-shadow:0 1px 2px rgba(60,45,25,.04),0 26px 60px -40px rgba(60,45,25,.5),inset 0 1px 0 rgba(255,255,255,.7);
+  position:relative;display:flex;flex-direction:column;overflow:hidden;border-radius:28px;border:1px solid var(--line);
+  background:radial-gradient(120% 90% at 62% 30%,var(--card-a) 0%,var(--card-b) 44%,var(--card-c) 100%);
+  box-shadow:0 1px 2px rgba(var(--shadow-col),.04),0 26px 60px -40px rgba(var(--shadow-col),.5),inset 0 1px 0 rgba(255,255,255,.12);
+  transition:background .35s var(--ease),border-color .35s var(--ease);
 }
-
-.who{display:flex;align-items:center;gap:14px;padding:15px 22px;border-bottom:1px solid var(--line);background:rgba(255,254,251,.55)}
-.avatar{
-  flex:none;width:44px;height:44px;border-radius:50%;background:#efe9dc center/cover no-repeat;
-  border:1px solid var(--line2);
-}
+.who{display:flex;align-items:center;gap:14px;padding:15px 22px;border-bottom:1px solid var(--line);background:rgba(var(--shadow-col),.02)}
+.avatar{flex:none;width:44px;height:44px;border-radius:50%;background:#efe9dc center/cover no-repeat;border:1px solid var(--line2)}
 .who-id{min-width:0;display:flex;flex-direction:column;gap:1px}
 .who-id b{font-family:var(--serif);font-weight:500;font-size:19px;line-height:1.15;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw}
 .who-id span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
@@ -799,52 +789,82 @@ button,input{font:inherit;color:inherit}
 .num b{font-family:var(--serif);font-weight:400;font-size:20px;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
 .num i{font-style:normal;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
 
-.stage{position:relative;height:min(64vh,590px);min-height:360px}
+.stage{position:relative;height:min(62vh,560px);min-height:360px}
 #ball{position:absolute;inset:0}
 .stage .as-root{--as-cx:50%;--as-cy:50%;--as-r:.385}
 .stage .as-card{right:14px;bottom:14px}
+.stage.is-rings{height:min(76vh,680px);min-height:440px}
 
 /* ── 底栏 ── */
-.bar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:11px 16px;border-top:1px solid var(--line);background:rgba(255,254,251,.62)}
+.bar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:11px 16px;border-top:1px solid var(--line);background:rgba(var(--shadow-col),.015)}
 .legend,.topn{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .topn{border-left:1px solid var(--line);padding-left:8px;margin-left:2px}
-.lg{
-  display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;
-  border:1px solid transparent;border-radius:999px;background:none;cursor:pointer;
-  font-size:11.5px;color:var(--muted);transition:background .14s linear,color .14s linear,border-color .14s linear;
-}
+.lg{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid transparent;border-radius:999px;background:none;cursor:pointer;font-size:11.5px;color:var(--muted);transition:background .14s linear,color .14s linear,border-color .14s linear}
 .lg i{width:8px;height:8px;border-radius:50%;display:block}
 .lg b{font-family:var(--mono);font-weight:400;font-size:10.5px;opacity:.65}
-.lg:hover{color:var(--ink);background:rgba(120,110,90,.07)}
-.lg[aria-pressed="true"]{color:var(--ink);border-color:var(--line2);background:var(--surface)}
-.topn button{
-  height:26px;padding:0 9px;border:1px solid transparent;border-radius:999px;background:none;
-  cursor:pointer;font-size:11px;color:var(--muted);font-family:var(--mono);
-  transition:background .14s linear,color .14s linear,border-color .14s linear;
-}
-.topn button:hover{color:var(--ink);background:rgba(120,110,90,.07)}
-.topn button[aria-pressed="true"]{color:var(--ink);border-color:var(--line2);background:var(--surface)}
+.lg:hover{color:var(--ink);background:rgba(var(--shadow-col),.07)}
+.lg[aria-pressed="true"]{color:var(--ink);border-color:var(--line2);background:var(--chip)}
+.topn button{height:26px;padding:0 9px;border:1px solid transparent;border-radius:999px;background:none;cursor:pointer;font-size:11px;color:var(--muted);font-family:var(--mono);transition:background .14s linear,color .14s linear,border-color .14s linear}
+.topn button:hover{color:var(--ink);background:rgba(var(--shadow-col),.07)}
+.topn button[aria-pressed="true"]{color:var(--ink);border-color:var(--line2);background:var(--chip)}
 .ctrl{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .speed{display:inline-flex;align-items:center;gap:8px;padding:0 8px 0 2px;font-size:11.5px;color:var(--muted);white-space:nowrap}
-.speed input{width:96px;accent-color:var(--accent);cursor:pointer}
+.speed input{width:90px;accent-color:var(--accent);cursor:pointer}
 .speed output{font-family:var(--mono);font-size:11px;color:var(--ink);min-width:36px;text-align:right}
-.btn{
-  height:32px;padding:0 12px;border:1px solid var(--line2);border-radius:999px;background:var(--surface);
-  cursor:pointer;font-size:12px;color:var(--ink2);white-space:nowrap;
-  transition:background .14s linear,border-color .14s linear,transform .18s cubic-bezier(.18,1.28,.34,1);
-}
-.btn:hover{border-color:var(--faint);background:#fff}
+.btn{height:32px;padding:0 12px;border:1px solid var(--line2);border-radius:999px;background:var(--chip);cursor:pointer;font-size:12px;color:var(--ink2);white-space:nowrap;transition:background .14s linear,border-color .14s linear,transform .18s cubic-bezier(.18,1.28,.34,1)}
+.btn:hover{border-color:var(--faint);background:var(--surface)}
 .btn:active{transform:scale(.94)}
 .btn.icon{width:32px;padding:0;font-size:15px;line-height:1}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .btn.primary:hover{background:var(--accent);border-color:var(--accent)}
 .btn[disabled]{opacity:.6;cursor:progress}
 
+/* ── 选项栏 ── */
+.optsbar{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line);background:rgba(var(--shadow-col),.015)}
+.opt{display:flex;align-items:center;gap:7px}
+.opt>.k{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
+.seg{display:inline-flex;padding:2px;border-radius:999px;background:rgba(var(--shadow-col),.06);gap:2px}
+.seg button{height:26px;padding:0 11px;border:0;border-radius:999px;background:none;cursor:pointer;font-size:11.5px;color:var(--muted);white-space:nowrap;transition:background .16s var(--ease),color .16s linear}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--chip);color:var(--ink);box-shadow:0 1px 3px rgba(var(--shadow-col),.14)}
+.swatches{display:flex;align-items:center;gap:6px}
+.sw{width:20px;height:20px;border-radius:50%;border:1px solid rgba(var(--shadow-col),.18);cursor:pointer;padding:0;position:relative;transition:transform .18s cubic-bezier(.18,1.28,.34,1)}
+.sw:hover{transform:scale(1.12)}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--paper),0 0 0 3.5px var(--accent)}
+.tgl{height:28px;padding:0 11px;border:1px solid var(--line2);border-radius:999px;background:none;cursor:pointer;font-size:11.5px;color:var(--muted);transition:background .14s linear,color .14s linear,border-color .14s linear}
+.tgl:hover{color:var(--ink)}
+.tgl[aria-pressed="true"]{color:var(--ink);border-color:var(--accent);background:var(--chip)}
+.opt.share{margin-left:auto}
+
 .status{margin:0 4px;min-height:18px;font-size:12px;color:var(--muted)}
 .status.is-bad{color:#b3452f}
+.statusrow{display:flex;align-items:center;gap:10px;margin:0 4px;min-height:26px}
+.statusrow .status{margin:0;flex:1;min-width:0}
+.statusrow .btn{height:26px;padding:0 11px;font-size:11px}
+body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-bad{color:#f0937a}
+
+/* ── 名单 ── */
+.roster{margin-top:2px;border:1px solid var(--line);border-radius:22px;background:var(--surface);padding:15px 18px 12px;transition:background-color .35s var(--ease),border-color .35s var(--ease)}
+.roster-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.roster-head h3{margin:0;font-family:var(--serif);font-weight:500;font-size:18px;letter-spacing:-.01em;color:var(--ink)}
+.roster-head span{font-size:11.5px;color:var(--muted)}
+.roster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:3px 12px;margin-top:10px}
+.row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:12px;cursor:pointer;transition:background .14s linear,opacity .2s linear;min-width:0}
+.row:hover{background:rgba(var(--shadow-col),.055)}
+.row.is-out{opacity:.42}
+.row.is-bench{opacity:.62}
+.row input[type=checkbox]{flex:none;width:14px;height:14px;accent-color:var(--accent);cursor:pointer;margin:0}
+.row .rk{flex:none;width:17px;text-align:right;font-family:var(--mono);font-size:10.5px;color:var(--faint)}
+.row .av{flex:none;width:30px;height:30px;border-radius:50%;background:#efe9dc center/cover no-repeat;border:1px solid var(--line2)}
+.row .who2{min-width:0;flex:1;display:flex;flex-direction:column;gap:0;line-height:1.25}
+.row .who2 b{font-weight:500;font-size:12.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .who2 small{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .tag{flex:none;font-size:10px;padding:1px 7px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.row .sc{flex:none;text-align:right;font-family:var(--mono);font-size:11.5px;color:var(--ink);white-space:nowrap;line-height:1.3}
+.row .sc small{display:block;font-size:9px;color:var(--faint);font-weight:400}
 
 @media (max-width:760px){
-  body{padding:16px 12px 24px}
+  body{padding:16px 12px 28px}
   .brand{font-size:20px}
   .brand i{display:none}
   .who{flex-wrap:wrap;padding:12px 14px;gap:10px}
@@ -853,20 +873,23 @@ button,input{font:inherit;color:inherit}
   .nums{margin-left:0;width:100%;gap:20px;padding-top:2px}
   .num{align-items:flex-start}
   .stage{height:52vh;min-height:330px}
+  .stage.is-rings{height:68vh;min-height:420px}
   .stage .as-root{--as-r:.42}
-  .bar{padding:10px 12px;gap:8px}
+  .bar,.optsbar{padding:10px 12px;gap:8px}
   .ctrl{margin-left:0;width:100%;justify-content:flex-start}
+  .opt.share{margin-left:0}
   .stage .as-card{left:10px;right:10px;bottom:10px;width:auto}
+  .roster{padding:12px 12px 10px}
 }
 </style>
 </head>
-<body>
+<body data-palette="light">
 <main class="app">
   <form class="lookup" id="lookup" autocomplete="off">
     <div class="brand">互动星球<i>orbit</i></div>
     <div class="field">
       <span class="at">@</span>
-      <input id="handle" name="handle" type="text" placeholder="输入 X handle，例如 LogicalMatrix" spellcheck="false" autocapitalize="off" aria-label="X handle">
+      <input id="handle" name="handle" type="text" placeholder="输入 X handle 或粘贴主页链接，例如 LogicalMatrix" spellcheck="false" autocapitalize="off" aria-label="X handle">
       <button class="go" id="go" type="submit">生成</button>
     </div>
   </form>
@@ -881,7 +904,7 @@ button,input{font:inherit;color:inherit}
       <div class="nums" id="nums"></div>
     </header>
 
-    <div class="stage">
+    <div class="stage" id="stage">
       <div id="ball"></div>
     </div>
 
@@ -901,9 +924,31 @@ button,input{font:inherit;color:inherit}
         <button class="btn" id="downloadVideo" type="button">下载视频</button>
       </div>
     </footer>
+
+    <div class="optsbar">
+      <div class="opt"><span class="k">视图</span><div class="seg" id="viewSeg" role="group" aria-label="视图"></div></div>
+      <div class="opt"><span class="k">配色</span><div class="swatches" id="swatches" role="group" aria-label="配色"></div></div>
+      <div class="opt"><span class="k">显示</span>
+        <button class="tgl" id="tglLabels" type="button" aria-pressed="true">名字</button>
+        <button class="tgl" id="tglCounts" type="button" aria-pressed="true">分数</button>
+        <button class="tgl" id="tglRank" type="button" aria-pressed="true">名次</button>
+      </div>
+      <div class="opt share"><button class="btn" id="share" type="button">复制分享链接</button></div>
+    </div>
   </section>
 
-  <p class="status" id="status" role="status" aria-live="polite"></p>
+  <div class="statusrow">
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <button class="btn" id="retry" type="button" hidden>重试</button>
+  </div>
+
+  <section class="roster" id="rosterPanel" aria-label="互动名单">
+    <div class="roster-head">
+      <h3>互动名单</h3>
+      <span id="rosterHint">按互动分从高到低排序；取消勾选某人，后面的人会自动补位</span>
+    </div>
+    <div class="roster-grid" id="roster"></div>
+  </section>
 </main>
 
 <script>
@@ -1050,6 +1095,40 @@ button,input{font:inherit;color:inherit}
     groups: ['#d97757', '#8ca06f', '#a99bf0', '#d9a15f', '#79b0bd', '#c987a0'],
   };
 
+  /* 额外色板：与页面 data-palette 对应 */
+  const PALETTES = {
+    light: LIGHT,
+    dark: DARK,
+    forest: {
+      paper: '#0e241d', ballHi: '#1d4a3a', ballMid: '#123529', ballLo: '#0a2119', ballRim: '#2a5c49',
+      shadow: 'rgba(0,0,0,.55)', shadeHi: 'rgba(255,255,255,.08)', shadeLo: 'rgba(0,0,0,.46)',
+      halo: 'rgba(232,196,106,.50)', halo2: 'rgba(120,190,150,.36)', dot: '#e8c46a',
+      ring: 'rgba(10,28,22,.92)', tile: '#174032', tileInk: '#f3ead2', ink: '#f3ead2', accent: '#e8c46a',
+      far: 0.16, near: 1, groups: ['#e8c46a', '#7fc8a2', '#6fb3c9', '#d9a15f', '#c987a0', '#a99bf0'],
+    },
+    sun: {
+      paper: '#fff5e6', ballHi: '#fff0d6', ballMid: '#fbe0b4', ballLo: '#efc488', ballRim: '#d9a45f',
+      shadow: 'rgba(150,90,30,.24)', shadeHi: 'rgba(255,255,255,.24)', shadeLo: 'rgba(150,84,20,.30)',
+      halo: 'rgba(217,119,47,.38)', halo2: 'rgba(196,150,60,.30)', dot: '#d9772f',
+      ring: 'rgba(255,250,240,.94)', tile: '#fffaf0', tileInk: '#3a2410', ink: '#4a2f14', accent: '#d9772f',
+      far: 0.10, near: 1, groups: ['#d9772f', '#b08a2e', '#c96442', '#8a7bc8', '#4f7a86', '#9c6b7a'],
+    },
+    ocean: {
+      paper: '#eef5f7', ballHi: '#f7fcfd', ballMid: '#dcecf1', ballLo: '#b9d4de', ballRim: '#8fb4c2',
+      shadow: 'rgba(40,80,100,.24)', shadeHi: 'rgba(255,255,255,.24)', shadeLo: 'rgba(30,70,90,.30)',
+      halo: 'rgba(56,130,160,.36)', halo2: 'rgba(201,100,66,.28)', dot: '#2f7f9e',
+      ring: 'rgba(250,254,255,.94)', tile: '#f7fcfd', tileInk: '#17323d', ink: '#1f3d49', accent: '#2f7f9e',
+      far: 0.10, near: 1, groups: ['#2f7f9e', '#c96442', '#788c5d', '#8a7bc8', '#b0762e', '#9c6b7a'],
+    },
+    rose: {
+      paper: '#fbf1ee', ballHi: '#fff8f5', ballMid: '#f6e0d8', ballLo: '#e3c2b5', ballRim: '#cfa392',
+      shadow: 'rgba(120,60,40,.24)', shadeHi: 'rgba(255,255,255,.24)', shadeLo: 'rgba(110,50,30,.28)',
+      halo: 'rgba(201,100,66,.38)', halo2: 'rgba(160,90,120,.28)', dot: '#c96442',
+      ring: 'rgba(255,250,247,.94)', tile: '#fff9f6', tileInk: '#3a221a', ink: '#4a2a20', accent: '#c96442',
+      far: 0.10, near: 1, groups: ['#c96442', '#a0607a', '#788c5d', '#b0762e', '#4f7a86', '#8a7bc8'],
+    },
+  };
+
   const DEFAULTS = {
     items: null,
     url: null,
@@ -1063,6 +1142,11 @@ button,input{font:inherit;color:inherit}
     minZoom: 0.62,
     maxZoom: 3.6,
     theme: 'light',           // light | dark
+    layoutMode: 'sphere',     // sphere | rings
+    showLabels: false,        // 显示名字
+    showCounts: false,        // 显示互动分
+    showRank: false,          // 前三名金色描边 + 名次徽章
+    owner: null,              // rings 视图中心人物 { name, handle, avatar }
     maxItems: 2500,
     groupColors: null,
     groupLabels: null,
@@ -1221,6 +1305,8 @@ button,input{font:inherit;color:inherit}
       this.autoPrev = null;
       this.velocity = [0, 0];
       this.sweep = 0;
+      this.ringSpin = 0;
+      this.ownerSprite = null;
       this.zoom = this.opts.zoom;
       this.run = this.opts.autoRotate && !reduced();
       this.dirty = true;
@@ -1258,11 +1344,13 @@ button,input{font:inherit;color:inherit}
 
     /* ── 主题 ── */
     _theme() {
-      const base = this.opts.theme === 'dark' ? DARK : LIGHT;
+      const picked = PALETTES[this.opts.theme] || (this.opts.theme === 'dark' ? DARK : LIGHT);
+      const base = Object.assign({}, LIGHT, picked);
       const cs = getComputedStyle(this.host);
-      const g = (n, d) => (cs.getPropertyValue(n).trim() || d);
+      // 画布配色以内置调色板为准，避免 data-theme 切换时序读到上一套 --as-* 变量
+      const g = (n, d) => d;
       const groups = this.opts.groupColors || base.groups;
-      return {
+      const out = {
         paper: g('--as-paper', base.paper),
         ballHi: g('--as-ball-hi', base.ballHi),
         ballMid: g('--as-ball-mid', base.ballMid),
@@ -1283,6 +1371,8 @@ button,input{font:inherit;color:inherit}
         near: base.near,
         groups,
       };
+      out.dark = picked === DARK || picked.dark === true || this.opts.theme === 'dark' || this.opts.theme === 'forest';
+      return out;
     }
 
     /* ── DOM ── */
@@ -1295,7 +1385,7 @@ button,input{font:inherit;color:inherit}
     _build() {
       const host = this.host;
       host.classList.add('as-root');
-      host.setAttribute('data-theme', this.opts.theme === 'dark' ? 'dark' : 'light');
+      host.setAttribute('data-theme', this.theme.dark ? 'dark' : 'light');
       host.innerHTML = '';
       this.sky = this._el('canvas', 'as-sky', host);
       this.sky.setAttribute('aria-hidden', 'true');
@@ -1732,6 +1822,7 @@ button,input{font:inherit;color:inherit}
     /* ── 渲染 ── */
     _render() {
       const c = this.ctx;
+      if (this.opts.layoutMode === 'rings') { this._renderRings(c); return; }
       const r = this.R * this.zoom;
       const q = this.orientation;
       const b = r * 1.42 + 60;
@@ -1795,6 +1886,7 @@ button,input{font:inherit;color:inherit}
       }
       this.painted = front;
       this._shade(c, r);
+      this._drawSphereLabels(c, front);
 
       // 悬停 / 选中的弹性放大（欠阻尼弹簧，带一点点过冲）
       if (enlarged) {
@@ -1829,6 +1921,283 @@ button,input{font:inherit;color:inherit}
         c.stroke();
         c.restore();
       }
+    }
+
+    /* ── 标注：名字 / 分数 / 名次 ── */
+    _shortName(s, max) {
+      s = String(s || '');
+      return s.length > max ? s.slice(0, max - 1) + '…' : s;
+    }
+    _fmtScore(v) {
+      v = Number(v) || 0;
+      return Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1);
+    }
+    _rankMap() {
+      const sorted = this.all.slice().sort((a, b) => b.value - a.value);
+      const m = new Map();
+      sorted.forEach((p, i) => m.set(p, i + 1));
+      return m;
+    }
+    _drawRankBadge(c, x, y, rad, rank, alpha) {
+      c.save();
+      c.globalAlpha = alpha === undefined ? 1 : alpha;
+      c.beginPath();
+      c.arc(x, y, rad, 0, TAU);
+      c.fillStyle = '#e0aa4b';
+      c.shadowColor = 'rgba(90,60,10,.35)';
+      c.shadowBlur = rad * 0.6;
+      c.shadowOffsetY = rad * 0.16;
+      c.fill();
+      c.shadowColor = 'transparent';
+      c.shadowBlur = 0;
+      c.shadowOffsetY = 0;
+      c.lineWidth = Math.max(1, rad * 0.14);
+      c.strokeStyle = '#fff7e2';
+      c.stroke();
+      c.fillStyle = '#3a2606';
+      c.font = '700 ' + (rad * 1.22).toFixed(1) + 'px Poppins, ui-sans-serif, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(String(rank), x, y + rad * 0.06);
+      c.restore();
+    }
+    _drawSphereLabels(c, front) {
+      const o = this.opts;
+      if (!o.showLabels && !o.showCounts && !o.showRank) return;
+      const theme = this.theme;
+      const ranks = this._rankMap();
+      c.save();
+      c.textAlign = 'center';
+      c.textBaseline = 'top';
+      c.lineJoin = 'round';
+      for (const f of front) {
+        if (f.z < 0.5) continue;
+        const alpha = clamp((f.z - 0.45) / 0.32, 0, 1) * f.edge;
+        if (alpha < 0.06) continue;
+        const { p, px, py, radius: s } = f;
+        const rank = ranks.get(p) || 0;
+        if (o.showRank && rank >= 1 && rank <= 3) {
+          this._drawRankBadge(c, px + s * 0.62, py - s * 0.62, Math.max(8, s * 0.34), rank, alpha);
+        }
+        let y = py + s + Math.max(4, s * 0.14);
+        if (o.showLabels) {
+          const fs = Math.max(10, Math.min(15, s * 0.42));
+          const label = this._shortName(p.name || p.handle || '', 10);
+          c.globalAlpha = alpha;
+          c.font = '500 ' + fs.toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
+          c.strokeStyle = theme.paper;
+          c.lineWidth = Math.max(2.5, fs * 0.34);
+          c.strokeText(label, px, y);
+          c.fillStyle = theme.dark ? '#f5efe0' : '#2b2417';
+          c.fillText(label, px, y);
+          y += fs + 2;
+        }
+        if (o.showCounts) {
+          const fs2 = Math.max(9, Math.min(12, s * 0.32));
+          const txt = this._fmtScore(p.value) + ' 分';
+          c.globalAlpha = alpha * 0.9;
+          c.font = '500 ' + fs2.toFixed(1) + 'px "Geist Mono", ui-monospace, Menlo, monospace';
+          c.strokeStyle = theme.paper;
+          c.lineWidth = Math.max(2, fs2 * 0.34);
+          c.strokeText(txt, px, y);
+          c.fillStyle = theme.accent;
+          c.fillText(txt, px, y);
+        }
+      }
+      c.restore();
+    }
+
+    /* ── 同心圆环视图（参考 xcircle：你居中，分数越高越靠内） ── */
+    _ringCaps(n) {
+      if (n <= 8) return [8];
+      if (n <= 24) return [8, 16];
+      return [9, 16, 25];
+    }
+    _renderRings(c) {
+      const theme = this.theme;
+      const w = this.W, h = this.H, cx = this.cx, cy = this.cy;
+      c.clearRect(0, 0, w, h);
+      c.save();
+      c.fillStyle = theme.paper;
+      c.fillRect(0, 0, w, h);
+      // 中心柔光
+      const glow = c.createRadialGradient(cx, cy, 0, cx, cy, Math.min(w, h) * 0.62);
+      glow.addColorStop(0, theme.dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.75)');
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = glow;
+      c.fillRect(0, 0, w, h);
+
+      const items = this.view.slice().sort((a, b) => b.value - a.value);
+      const n = items.length;
+      const caps = this._ringCaps(n);
+      const A = Math.min(w, h) * 0.46 * clamp(this.zoom, 0.5, 1.55);
+      const fracs = caps.length === 1 ? [0.70] : caps.length === 2 ? [0.42, 0.78] : [0.34, 0.62, 0.92];
+      const ringScale = [1, 0.86, 0.74];
+      const ranks = this._rankMap();
+      const rings = [];
+      let cursor = 0;
+      let prevSize = Infinity;
+      caps.forEach((cap, idx) => {
+        const list = items.slice(cursor, cursor + cap);
+        cursor += cap;
+        const rr = A * fracs[idx];
+        const spacing = 2 * Math.PI * rr / Math.max(1, list.length);
+        const scale = ringScale[Math.min(idx, ringScale.length - 1)];
+        const own = Math.min(spacing * 0.42, rr * 0.30);
+        const size = Math.min(own, prevSize * scale);
+        prevSize = size;
+        rings.push({ idx, rr, list, size });
+      });
+
+      // 轨道圆环
+      for (const ring of rings) {
+        c.save();
+        c.beginPath();
+        c.arc(cx, cy, ring.rr, 0, TAU);
+        c.strokeStyle = theme.halo;
+        c.lineWidth = Math.max(1, A * 0.004);
+        c.stroke();
+        c.restore();
+      }
+
+      // 中心：你
+      const inner = rings[0];
+      const ownerR = Math.min(A * 0.155, Math.max(18, inner ? inner.rr - inner.size - 8 : A * 0.3));
+      if (this.ownerSprite) {
+        c.save();
+        c.beginPath();
+        c.arc(cx, cy, ownerR + 3, 0, TAU);
+        c.fillStyle = theme.accent;
+        c.fill();
+        c.beginPath();
+        c.arc(cx, cy, ownerR + 1.5, 0, TAU);
+        c.fillStyle = theme.paper;
+        c.fill();
+        c.drawImage(this.ownerSprite[0], cx - ownerR, cy - ownerR, ownerR * 2, ownerR * 2);
+        // “你”角标
+        const pr = Math.max(10, ownerR * 0.36);
+        c.beginPath();
+        c.arc(cx, cy + ownerR * 0.86, pr, 0, TAU);
+        c.fillStyle = theme.accent;
+        c.fill();
+        c.fillStyle = '#fffaf2';
+        c.font = '600 ' + (pr * 1.05).toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('你', cx, cy + ownerR * 0.86 + pr * 0.05);
+        c.restore();
+      } else {
+        c.save();
+        c.beginPath();
+        c.arc(cx, cy, ownerR, 0, TAU);
+        c.fillStyle = theme.accent;
+        c.fill();
+        c.fillStyle = '#fffaf2';
+        c.font = '600 ' + (ownerR * 0.8).toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('你', cx, cy);
+        c.restore();
+      }
+
+      // 头像
+      const painted = [];
+      const labels = [];
+      for (const ring of rings) {
+        const cnt = ring.list.length;
+        if (!cnt) continue;
+        const start = -Math.PI / 2 + this.ringSpin + (ring.idx ? Math.PI / cnt : 0);
+        ring.list.forEach((p, i) => {
+          if (!p.sprite) return;
+          const ang = start + i * TAU / cnt;
+          const px = cx + ring.rr * Math.cos(ang);
+          const py = cy + ring.rr * Math.sin(ang);
+          const s = Math.max(0.4, ring.size * this._introScale(p));
+          const rank = ranks.get(p) || 0;
+          const gold = this.opts.showRank && rank >= 1 && rank <= 3;
+          painted.push({ p, px, py, z: 1, radius: s, edge: 1, dx: 1, dy: 1, sh: 0, rank, gold });
+          labels.push({ p, px, py, s, rank, gold });
+        });
+      }
+      // 悬停/选中者最后画、放大
+      painted.sort((a, b) => (a.p === this.hot || a.p === this.selected ? 1 : 0) - (b.p === this.hot || b.p === this.selected ? 1 : 0));
+      for (const o of painted) {
+        const { p, px, py, rank, gold } = o;
+        const isHot = p === this.hot || p === this.selected;
+        const s = o.radius * (isHot ? clamp(this.hotScale, 1, 1.5) : 1);
+        c.save();
+        if (isHot) {
+          c.shadowColor = 'rgba(60,45,25,.28)';
+          c.shadowBlur = 18;
+          c.shadowOffsetY = 5;
+        }
+        // 外圈描边
+        c.beginPath();
+        c.arc(px, py, s + (gold ? Math.max(2, s * 0.09) : Math.max(1.5, s * 0.045)), 0, TAU);
+        c.fillStyle = gold ? '#e0aa4b' : (this.groupColor.get(p.group) || theme.accent);
+        c.fill();
+        c.shadowColor = 'transparent';
+        c.shadowBlur = 0;
+        c.shadowOffsetY = 0;
+        c.beginPath();
+        c.arc(px, py, s + 1, 0, TAU);
+        c.fillStyle = theme.paper;
+        c.fill();
+        c.beginPath();
+        c.arc(px, py, s, 0, TAU);
+        c.clip();
+        c.drawImage(p.sprite[0], px - s, py - s, s * 2, s * 2);
+        c.restore();
+        if (gold) {
+          this._drawRankBadge(c, px + s * 0.7, py - s * 0.7, Math.max(9, s * 0.4), rank, 1);
+        }
+      }
+      // 名字 / 分数
+      c.save();
+      c.textAlign = 'center';
+      c.textBaseline = 'top';
+      c.lineJoin = 'round';
+      for (const l of labels) {
+        let y = l.py + l.s + Math.max(3, l.s * 0.14);
+        if (this.opts.showLabels) {
+          const fs = Math.max(10, Math.min(14, l.s * 0.5));
+          const label = this._shortName(l.p.name || l.p.handle || '', 9);
+          c.font = '500 ' + fs.toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
+          c.strokeStyle = theme.paper;
+          c.lineWidth = Math.max(2.5, fs * 0.36);
+          c.strokeText(label, l.px, y);
+          c.fillStyle = theme.dark ? '#f5efe0' : '#2b2417';
+          c.fillText(label, l.px, y);
+          y += fs + 1;
+        }
+        if (this.opts.showCounts) {
+          const fs2 = Math.max(9, Math.min(11, l.s * 0.4));
+          const txt = this._fmtScore(l.p.value) + ' 分';
+          c.font = '500 ' + fs2.toFixed(1) + 'px "Geist Mono", ui-monospace, Menlo, monospace';
+          c.strokeStyle = theme.paper;
+          c.lineWidth = Math.max(2, fs2 * 0.36);
+          c.strokeText(txt, l.px, y);
+          c.fillStyle = theme.accent;
+          c.fillText(txt, l.px, y);
+        }
+      }
+      c.restore();
+      // 涟漪
+      for (let i = this.ripples.length - 1; i >= 0; i--) {
+        const rp = this.ripples[i];
+        const t = (performance.now() - rp.t) / 620;
+        if (t >= 1) { this.ripples.splice(i, 1); continue; }
+        c.save();
+        c.globalAlpha = (1 - t) * 0.55;
+        c.strokeStyle = theme.accent;
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(rp.x, rp.y, rp.r * (0.6 + t * 2.4), 0, TAU);
+        c.stroke();
+        c.restore();
+      }
+      c.restore();
+      this.painted = painted;
     }
 
     _introScale(p) {
@@ -1951,7 +2320,12 @@ button,input{font:inherit;color:inherit}
           this.velocity = [this.velocity[0] * decay, this.velocity[1] * decay];
           this.jellyVel += (clamp(speed, 0, 1.6) - this.jelly) * 42 * dt;
         } else if (this.run && now > this.freeze && !document.hidden) {
-          this._autoRoll(dt);
+          if (this.opts.layoutMode === 'rings') {
+            this.ringSpin = (this.ringSpin + this.opts.sweep * dt) % TAU;
+            this.dirty = true;
+          } else {
+            this._autoRoll(dt);
+          }
           this.jellyVel += (0 - this.jelly) * 42 * dt;
         } else {
           this.jellyVel += (0 - this.jelly) * 42 * dt;
@@ -2017,6 +2391,25 @@ button,input{font:inherit;color:inherit}
       this.dirty = true;
       return this;
     }
+    setTheme(name) {
+      this.opts.theme = name || 'light';
+      this.theme = this._theme();
+      this.host.setAttribute('data-theme', this.theme.dark ? 'dark' : 'light');
+      this.tainted = false;
+      this._paintSky();
+      this._sprites();
+      this.dirty = true;
+      return this;
+    }
+    setLayout(mode) {
+      this.opts.layoutMode = mode === 'rings' ? 'rings' : 'sphere';
+      this.selected = null;
+      this.focus = null;
+      this.velocity = [0, 0];
+      if (this.card) this.card.hidden = true;
+      this.dirty = true;
+      return this;
+    }
     setZoom(z) {
       this.zoom = clamp(z, this.opts.minZoom, this.opts.maxZoom);
       this._paintSky();
@@ -2027,6 +2420,7 @@ button,input{font:inherit;color:inherit}
     reset(silent) {
       this.velocity = [0, 0];
       this.sweep = 0;
+      this.ringSpin = 0;
       this.autoPrev = null;
       this.orientation = this._initial(this.view.length);
       this.zoom = this.opts.zoom;
@@ -2285,7 +2679,8 @@ button,input{font:inherit;color:inherit}
         for (let i = 0; i < count; i++) {
           if (failure || this.destroyed) throw failure || new Error('DESTROYED');
           const t = i / (count - 1), yaw = TAU * t;
-          this.orientation = i === count - 1 ? q0 : qMul(qMul(qAxis(1, 0, 0, .55 * Math.sin(2 * yaw)), qAxis(0, 1, 0, yaw)), q0);
+          if (this.opts.layoutMode === 'rings') this.ringSpin = i === count - 1 ? 0 : TAU * t;
+          else this.orientation = i === count - 1 ? q0 : qMul(qMul(qAxis(1, 0, 0, .55 * Math.sin(2 * yaw)), qAxis(0, 1, 0, yaw)), q0);
           this.zoom = zoom;
           this._render();
           g.fillStyle = this.theme.paper;
@@ -2421,7 +2816,8 @@ button,input{font:inherit;color:inherit}
           const yaw = TAU * t;
           const pitch = 0.55 * Math.sin(2 * yaw);
           const path = qMul(qAxis(1, 0, 0, pitch), qAxis(0, 1, 0, yaw));
-          this.orientation = qMul(path, q0);
+          if (this.opts.layoutMode === 'rings') this.ringSpin = t >= 1 ? 0 : TAU * t;
+          else this.orientation = qMul(path, q0);
           this._render();
           draw();
           if (opts.onProgress) opts.onProgress(t);
@@ -2429,6 +2825,7 @@ button,input{font:inherit;color:inherit}
             requestAnimationFrame(tick);
           } else {
             this.orientation = q0;
+            this.ringSpin = 0;
             this._render();
             draw();
             setTimeout(() => { try { rec.stop(); } catch (e) { finish(false); } }, 120);
@@ -2486,6 +2883,14 @@ button,input{font:inherit;color:inherit}
       };
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
       this.all.forEach(p => { if (!p.sprite) p.sprite = avatarTile(null, p, theme); });
+      const owner = this.opts.owner;
+      if (owner && (owner.avatar || owner.handle)) {
+        const osrc = owner.avatar || ('https://unavatar.io/x/' + encodeURIComponent(owner.handle || ''));
+        const oimg = await load(osrc);
+        this.ownerSprite = avatarTile(oimg, { name: owner.name || owner.handle || '你', handle: owner.handle || '' }, theme);
+      } else {
+        this.ownerSprite = null;
+      }
       this.host.classList.add('is-ready');
       this.host.dispatchEvent(new CustomEvent('sphere:ready', { detail: this.stats() }));
       if (this.opts.onReady) this.opts.onReady(this.stats());
@@ -2538,14 +2943,22 @@ button,input{font:inherit;color:inherit}
   var W = { reply: 3, quote: 2, mention: 1.5, repost: 1 };
   var DAY = 86400;
   var TOP_OPTIONS = [8, 24, 50, 0]; // 0 = 全部
+  var VIEWS = [['sphere', '星球'], ['rings', '圆环']];
+  var PALETTES = [['light', '奶油', '#f4efe2'], ['dark', '墨夜', '#2f2f2c'], ['forest', '深林', '#174032'], ['sun', '暖阳', '#f6c987'], ['ocean', '海盐', '#bfdde8'], ['rose', '玫瑰', '#efc9bb']];
+  var GROUPS = { mutual: '双向互动', sent: '我发出的', received: '对方发来的' };
   var $ = function (id) { return document.getElementById(id); };
 
   var form = $('lookup'), input = $('handle'), goBtn = $('go'), statusEl = $('status');
   var avatarEl = $('avatar'), pnameEl = $('pname'), phandleEl = $('phandle'), numsEl = $('nums');
   var legendEl = $('legend'), topNEl = $('topN'), playBtn = $('play'), speedEl = $('speed'), speedOut = $('speedOut');
+  var stageEl = $('stage'), rosterEl = $('roster'), viewSeg = $('viewSeg'), swatchesEl = $('swatches');
   var loading = false;
   var videoBusy = false;
-  var current = null; // { handle, people(ranked), profile, topN }
+  var lastQuery = '';
+  var retryBtn = $('retry');
+  var current = null; // { handle, people, profile, scanned, exclude:Set }
+  var prefs = { topN: 24, view: 'sphere', palette: 'light', showLabels: true, showCounts: true, showRank: true };
+  var pendingExclude = [];
 
   var ball = new AvatarSphere('#ball', {
     items: [],
@@ -2554,7 +2967,12 @@ button,input{font:inherit;color:inherit}
     sweep: 0.1,
     theme: 'light',
     emphasis: true,
-    groupLabels: { mutual: '双向互动', sent: '我发出的', received: '对方发来的' },
+    layoutMode: 'sphere',
+    showLabels: true,
+    showCounts: true,
+    showRank: true,
+    owner: null,
+    groupLabels: GROUPS,
     labels: { interactions: '互动分', visit: '打开主页', save: '下载图片' },
     chrome: { search: false, dock: false, detail: true, hint: false }
   });
@@ -2575,10 +2993,16 @@ button,input{font:inherit;color:inherit}
     s = s.split(/[\/?#]/)[0];
     return s;
   }
+  function unavatar(handle) {
+    return (window.__orbitAvatarBase || 'https://unavatar.io/x/') + encodeURIComponent(handle);
+  }
 
   /* ── 网络：带重试，fxtwitter 的状态接口会偶发 404/500 ── */
   function api(url) {
-    return fetch(url, { headers: { Accept: 'application/json' } }).then(function (res) {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000) : 0;
+    return fetch(url, { headers: { Accept: 'application/json' }, signal: ctrl ? ctrl.signal : undefined }).then(function (res) {
+      if (timer) clearTimeout(timer);
       return res.text().then(function (text) {
         var data = null;
         try { data = JSON.parse(text); } catch (e) { /* Cloudflare 限流页不是 JSON */ }
@@ -2590,6 +3014,11 @@ button,input{font:inherit;color:inherit}
         }
         return data;
       });
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      var e = new Error('TIMEOUT');
+      e.code = 0;
+      throw e;
     });
   }
   function apiRetry(url, tries) {
@@ -2599,7 +3028,7 @@ button,input{font:inherit;color:inherit}
         var retryable = err && (err.code === 404 || err.code === 500 || err.code === 429 || !err.code);
         if (retryable && n < (tries || 3)) {
           n++;
-          return new Promise(function (r) { setTimeout(r, 600 + n * 500); }).then(attempt);
+          return new Promise(function (r) { setTimeout(r, 700 + n * 700); }).then(attempt);
         }
         throw err;
       });
@@ -2649,8 +3078,10 @@ button,input{font:inherit;color:inherit}
     function remember(u) {
       if (!u || !u.screen_name) return;
       var k = String(u.screen_name).toLowerCase();
-      var cur = people.get(k);
-      if (!cur || (!cur.avatar_url && u.avatar_url)) people.set(k, u);
+      var cur = people.get(k) || { screen_name: u.screen_name };
+      if (!cur.avatar_url && u.avatar_url) cur.avatar_url = u.avatar_url;
+      if ((!cur.name || cur.name === cur.screen_name) && u.name) cur.name = u.name;
+      people.set(k, cur);
     }
     function push(other, dir, type, time, sid) {
       if (!other) return;
@@ -2726,11 +3157,12 @@ button,input{font:inherit;color:inherit}
       var group = A > 0 && B > 0 ? 'mutual' : (A > 0 ? 'sent' : 'received');
       var u = people.get(k) || { screen_name: k };
       var handle = u.screen_name || k;
+      var avatar = u.avatar_url ? String(u.avatar_url).replace('_normal.', '_400x400.') : unavatar(handle);
       list.push({
         id: handle,
         name: u.name || handle,
         handle: handle,
-        avatar: u.avatar_url ? String(u.avatar_url).replace('_normal.', '_400x400.') : null,
+        avatar: avatar,
         value: Math.max(0.1, Math.round(score * 10) / 10),
         group: group,
         url: 'https://x.com/' + handle,
@@ -2751,7 +3183,7 @@ button,input{font:inherit;color:inherit}
     function page(cursor, depth) {
       var url = base + '/statuses?count=100&with_replies=1&groupthreads=1' +
         (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
-      return apiRetry(url, 4).then(function (d) {
+      return apiRetry(url, 2).then(function (d) {
         var res = d.results || [];
         pages.push(res);
         var bottom = d.cursor && d.cursor.bottom;
@@ -2769,9 +3201,8 @@ button,input{font:inherit;color:inherit}
       var raw = localStorage.getItem(CACHE_KEY);
       if (!raw) return null;
       var c = JSON.parse(raw);
-      if (!c || c.handle.toLowerCase() !== handle.toLowerCase()) return null;
-      if (Date.now() - c.t > CACHE_TTL) return null;
-      return c.data;
+      if (!c || !c.handle || c.handle.toLowerCase() !== handle.toLowerCase()) return null;
+      return { data: c.data, fresh: Date.now() - c.t <= CACHE_TTL };
     } catch (e) { return null; }
   }
   function writeCache(handle, data) {
@@ -2786,10 +3217,11 @@ button,input{font:inherit;color:inherit}
       numsEl.innerHTML = '';
       return;
     }
-    var pic = String(profile.avatar_url || '').replace('_normal.', '_400x400.');
+    var handle = profile.screen_name || (current && current.handle) || '';
+    var pic = String(profile.avatar_url || '').replace('_normal.', '_400x400.') || unavatar(handle);
     avatarEl.style.backgroundImage = pic ? 'url("' + pic.replace(/"/g, '%22') + '")' : '';
-    pnameEl.textContent = profile.name || profile.screen_name;
-    phandleEl.textContent = '@' + profile.screen_name;
+    pnameEl.textContent = profile.name || handle;
+    phandleEl.textContent = '@' + handle;
     var people = current ? current.people : [];
     var totalScore = people.reduce(function (sum, p) { return sum + p.score; }, 0);
     var stats = [
@@ -2799,6 +3231,12 @@ button,input{font:inherit;color:inherit}
     numsEl.innerHTML = stats.map(function (s) {
       return '<div class="num"><b>' + fmt(s[1]) + '</b><i>' + s[0] + '</i></div>';
     }).join('');
+  }
+
+  function visibleList() {
+    if (!current) return [];
+    var pool = current.people.filter(function (p) { return !current.exclude.has(p.handle.toLowerCase()); });
+    return prefs.topN > 0 ? pool.slice(0, prefs.topN) : pool;
   }
 
   function renderLegend(list) {
@@ -2830,38 +3268,142 @@ button,input{font:inherit;color:inherit}
 
   function renderTopN() {
     topNEl.innerHTML = '';
-    if (!current) return;
     TOP_OPTIONS.forEach(function (n) {
-      if (n > 0 && current.people.length < n) return;
       var b = document.createElement('button');
       b.type = 'button';
       b.textContent = n > 0 ? n + ' 人' : '全部';
-      b.setAttribute('aria-pressed', String(current.topN === n));
+      b.setAttribute('aria-pressed', String(prefs.topN === n));
       b.addEventListener('click', function () {
-        if (current.topN === n) return;
-        current.topN = n;
+        if (prefs.topN === n) return;
+        prefs.topN = n;
         showList();
+        syncUrl();
       });
       topNEl.appendChild(b);
     });
   }
 
-  function showList() {
-    var list = current.topN > 0 ? current.people.slice(0, current.topN) : current.people.slice();
+  function renderControls() {
+    viewSeg.innerHTML = '';
+    VIEWS.forEach(function (v) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = v[1];
+      b.setAttribute('aria-pressed', String(prefs.view === v[0]));
+      b.addEventListener('click', function () {
+        if (prefs.view === v[0]) return;
+        prefs.view = v[0];
+        ball.setLayout(prefs.view);
+        showList();
+        syncUrl();
+      });
+      viewSeg.appendChild(b);
+    });
+    swatchesEl.innerHTML = '';
+    PALETTES.forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sw';
+      b.title = p[1];
+      b.setAttribute('aria-label', p[1]);
+      b.setAttribute('aria-pressed', String(prefs.palette === p[0]));
+      b.style.background = p[2];
+      b.addEventListener('click', function () { setPalette(p[0]); });
+      swatchesEl.appendChild(b);
+    });
+    $('tglLabels').setAttribute('aria-pressed', String(prefs.showLabels));
+    $('tglCounts').setAttribute('aria-pressed', String(prefs.showCounts));
+    $('tglRank').setAttribute('aria-pressed', String(prefs.showRank));
+  }
+
+  function setPalette(name) {
+    prefs.palette = name;
+    document.body.dataset.palette = name;
+    ball.setTheme(name);
+    renderControls();
+    syncUrl();
+  }
+
+  function renderRoster(list) {
+    rosterEl.innerHTML = '';
+    if (!current) return;
+    var inView = new Set(list.map(function (p) { return p.handle.toLowerCase(); }));
+    $('rosterHint').textContent = '共 ' + current.people.length + ' 人互动，当前圈内 ' + list.length + ' 人 · 取消勾选某人，后面的人会自动补位';
+    current.people.forEach(function (p, idx) {
+      var k = p.handle.toLowerCase();
+      var out = current.exclude.has(k);
+      var inCur = inView.has(k);
+      var row = document.createElement('div');
+      row.className = 'row' + (out ? ' is-out' : '') + (!inCur && !out ? ' is-bench' : '');
+      row.dataset.handle = p.handle;
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !out;
+      cb.setAttribute('aria-label', '包含 @' + p.handle);
+      cb.addEventListener('click', function (e) { e.stopPropagation(); });
+      cb.addEventListener('change', function () { toggleExclude(k); });
+      row.appendChild(cb);
+      var rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = idx + 1; row.appendChild(rk);
+      var av = document.createElement('span'); av.className = 'av'; av.style.backgroundImage = 'url("' + String(p.avatar || unavatar(p.handle)).replace(/"/g, '%22') + '")'; row.appendChild(av);
+      var who = document.createElement('span'); who.className = 'who2';
+      var nm = document.createElement('b'); nm.textContent = p.name || p.handle; who.appendChild(nm);
+      var hd = document.createElement('small'); hd.textContent = '@' + p.handle + (inCur ? '' : (out ? ' · 已移出' : ' · 候补')); who.appendChild(hd);
+      row.appendChild(who);
+      var tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = GROUPS[p.group] || p.group; row.appendChild(tag);
+      var sc = document.createElement('span'); sc.className = 'sc';
+      sc.appendChild(document.createTextNode(p.score.toFixed(1) + ' 分'));
+      var sub = document.createElement('small'); sub.textContent = '发 ' + p.sent.toFixed(1) + ' · 收 ' + p.received.toFixed(1); sc.appendChild(sub);
+      row.appendChild(sc);
+      row.addEventListener('click', function () { toggleExclude(k); });
+      rosterEl.appendChild(row);
+    });
+  }
+
+  function toggleExclude(k) {
+    if (current.exclude.has(k)) current.exclude.delete(k); else current.exclude.add(k);
+    showList(true);
+    syncUrl();
+  }
+
+  function showList(keepView) {
+    if (!current) return;
+    var list = visibleList();
+    ball.opts.layoutMode = prefs.view;
+    ball.opts.showLabels = prefs.showLabels;
+    ball.opts.showCounts = prefs.showCounts;
+    ball.opts.showRank = prefs.showRank;
     ball.filterKey = 'all';
     ball.setItems(list);
-    ball.reset(true);
+    if (!keepView) ball.reset(true);
+    stageEl.classList.toggle('is-rings', prefs.view === 'rings');
     renderLegend(list);
     renderTopN();
-    say('@' + current.handle + '：共 ' + current.people.length + ' 人互动，当前展示 ' + list.length + ' 人 · 点击头像看详情');
+    renderRoster(list);
+    renderControls();
+    say('@' + current.handle + '：共 ' + current.people.length + ' 人互动，当前' + (prefs.view === 'rings' ? '圆环' : '星球') + '展示 ' + list.length + ' 人 · 点击头像看详情');
   }
 
   function applyData(handle, data) {
-    current = { handle: handle, people: data.people, profile: data.profile, topN: 50 };
+    var people = data.people || [];
+    var ex = new Set();
+    pendingExclude.forEach(function (k) {
+      k = String(k || '').toLowerCase();
+      if (k && people.some(function (p) { return p.handle.toLowerCase() === k; })) ex.add(k);
+    });
+    pendingExclude = [];
+    current = { handle: handle, people: people, profile: data.profile, scanned: data.scanned || 0, exclude: ex };
+    document.body.dataset.palette = prefs.palette;
+    ball.opts.theme = prefs.palette;
+    ball.theme = ball._theme();
+    ball.host.setAttribute('data-theme', ball.theme.dark ? 'dark' : 'light');
+    var prof = data.profile || {};
+    var ownerHandle = prof.screen_name || handle;
+    var ownerAvatar = prof.avatar_url ? String(prof.avatar_url).replace('_normal.', '_400x400.') : unavatar(ownerHandle);
+    ball.opts.owner = { name: prof.name || handle, handle: ownerHandle, avatar: ownerAvatar };
     renderProfile(data.profile);
     showList();
+    syncUrl();
     document.title = '@' + handle + ' 的互动星球';
-    try { history.replaceState(null, '', '?u=' + encodeURIComponent(handle)); } catch (err) { /* 忽略 */ }
   }
 
   function load(raw) {
@@ -2874,12 +3416,14 @@ button,input{font:inherit;color:inherit}
     input.value = handle;
     loading = true;
     goBtn.disabled = true;
+    lastQuery = handle;
+    retryBtn.hidden = true;
     say('正在拉取 @' + handle + ' 的公开帖子与互动…');
 
     var cached = readCache(handle);
-    if (cached && cached.people && cached.people.length) {
+    if (cached && cached.fresh && cached.data && cached.data.people && cached.data.people.length) {
       try {
-        applyData(handle, cached);
+        applyData(handle, cached.data);
         say('已从本地缓存载入 @' + handle + '（10 分钟内不重复请求）');
         loading = false; goBtn.disabled = false;
         return;
@@ -2888,7 +3432,7 @@ button,input{font:inherit;color:inherit}
 
     var base = API + encodeURIComponent(handle);
     Promise.allSettled([
-      apiRetry(base, 2),
+      apiRetry(base, 1),
       fetchStatuses(base)
     ]).then(function (r) {
       var prof = r[0], pages = r[1];
@@ -2906,12 +3450,56 @@ button,input{font:inherit;color:inherit}
       writeCache(handle, data);
       var partial = prof.status !== 'fulfilled' || pages.status !== 'fulfilled';
       if (partial) say('部分数据没拉到（fxtwitter 限流或上游 404），已展示拿到的 ' + people.length + ' 人互动', true);
+      retryBtn.hidden = !partial;
     }).catch(function (err) {
+      if (cached && cached.data && cached.data.people && cached.data.people.length) {
+        try {
+          applyData(handle, cached.data);
+          say('fxtwitter 暂时不可用，已展示本地缓存 · ' + friendly(err, handle), true);
+          retryBtn.hidden = false;
+          return;
+        } catch (e) { /* 走下面的错误提示 */ }
+      }
       say(friendly(err, handle), true);
+      retryBtn.hidden = false;
     }).then(function () {
       loading = false;
       goBtn.disabled = false;
     });
+  }
+
+  function syncUrl() {
+    if (!current) return;
+    var p = new URLSearchParams();
+    p.set('u', current.handle);
+    p.set('n', String(prefs.topN));
+    p.set('v', prefs.view);
+    p.set('p', prefs.palette);
+    p.set('l', prefs.showLabels ? '1' : '0');
+    p.set('c', prefs.showCounts ? '1' : '0');
+    p.set('r', prefs.showRank ? '1' : '0');
+    if (current.exclude.size) p.set('x', Array.from(current.exclude).join(','));
+    try { history.replaceState(null, '', '?' + p.toString()); } catch (err) { /* 忽略 */ }
+  }
+
+  function readUrlConfig() {
+    var p = new URLSearchParams(location.search);
+    var n = parseInt(p.get('n'), 10);
+    if (n === 0 || n === 8 || n === 24 || n === 50) prefs.topN = n;
+    var v = p.get('v');
+    if (v === 'sphere' || v === 'rings') prefs.view = v;
+    var pal = p.get('p');
+    if (PALETTES.some(function (x) { return x[0] === pal; })) prefs.palette = pal;
+    ['l', 'showLabels', 'c', 'showCounts', 'r', 'showRank'].forEach(function (k) {
+      var val = p.get(k);
+      if (val === '0' || val === '1') {
+        if (k === 'l') prefs.showLabels = val === '1';
+        if (k === 'c') prefs.showCounts = val === '1';
+        if (k === 'r') prefs.showRank = val === '1';
+      }
+    });
+    if (p.get('x')) pendingExclude = p.get('x').split(',');
+    return p.get('u');
   }
 
   /* ── 控件 ── */
@@ -2919,6 +3507,7 @@ button,input{font:inherit;color:inherit}
     e.preventDefault();
     load(input.value);
   });
+  retryBtn.addEventListener('click', function () { if (!loading) load(lastQuery || input.value); });
 
   playBtn.addEventListener('click', function () { ball.play(); });
   ball.host.addEventListener('sphere:play', function (e) {
@@ -2938,6 +3527,25 @@ button,input{font:inherit;color:inherit}
   $('zoomIn').addEventListener('click', function () { ball.setZoom(ball.zoom * 1.24); });
   $('zoomOut').addEventListener('click', function () { ball.setZoom(ball.zoom / 1.24); });
   $('reset').addEventListener('click', function () { ball.reset(); });
+
+  [['tglLabels', 'showLabels'], ['tglCounts', 'showCounts'], ['tglRank', 'showRank']].forEach(function (pair) {
+    $(pair[0]).addEventListener('click', function () {
+      prefs[pair[1]] = !prefs[pair[1]];
+      ball.opts[pair[1]] = prefs[pair[1]];
+      ball.dirty = true;
+      renderControls();
+      syncUrl();
+    });
+  });
+
+  $('share').addEventListener('click', function () {
+    syncUrl();
+    var link = location.href;
+    function done(ok) { say(ok ? '分享链接已复制：' + link : '复制失败，请直接复制地址栏：' + link, !ok); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(function () { done(true); }, function () { done(false); });
+    } else done(false);
+  });
 
   $('download').addEventListener('click', function () {
     var name = (current && current.handle ? current.handle : 'sphere') + '-orbit.png';
@@ -2981,9 +3589,17 @@ button,input{font:inherit;color:inherit}
     });
   });
 
-  window.orbit = { load: load, ball: ball, get current() { return current; }, computePeople: computePeople };
+  window.orbit = {
+    load: load,
+    ball: ball,
+    get current() { return current; },
+    get prefs() { return prefs; },
+    computePeople: computePeople,
+    setPalette: setPalette,
+    toggleExclude: toggleExclude
+  };
 
-  var q = new URLSearchParams(location.search).get('u');
+  var q = readUrlConfig();
   input.value = q || 'LogicalMatrix';
   load(input.value);
 })();
