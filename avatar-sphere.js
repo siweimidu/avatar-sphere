@@ -1024,8 +1024,10 @@
         this.dirty = true;
       }
 
-      // 姿态：聚焦补间 > 拖拽惯性 > 自动滚转
-      if (this.focus) {
+      // 姿态：聚焦补间 > 拖拽惯性 > 自动滚转（录制视频时由 exportVideo 接管）
+      if (this._recording) {
+        // 录制中不自动改姿态，由 exportVideo 的帧循环驱动
+      } else if (this.focus) {
         const dur = reduced() ? 1 : 620;
         const t = clamp((now - this.focus.time) / dur, 0, 1);
         const e = this._easeOutBack(t, 1.06);
@@ -1335,6 +1337,196 @@
         this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
       }
       return null;
+    }
+
+    /* 录制视频：按当前缩放与当前朝向，完整滚一圈（偏航 2π + 俯仰摆动，首尾姿态相同，可循环）。
+       返回 Promise<Blob|null>。opts: { duration, fps, scale, bitsPerSecond, onProgress } */
+    exportVideo(opts = {}) {
+      if (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined') {
+        return this._encodeOrbit(opts).catch(() => this._recordOrbit(opts));
+      }
+      return this._recordOrbit(opts);
+    }
+
+    async _encodeOrbit(opts) {
+      if (this._recording || !this.W || !this.H) return null;
+      const fps = opts.fps || 30;
+      const duration = opts.duration || clamp((TAU / Math.max(0.02, this.opts.sweep)) * 0.25, 5, 24);
+      const count = Math.max(2, Math.round(duration * fps));
+      const scale = opts.scale || 2;
+      const q0 = this.orientation.slice(), zoom = this.zoom;
+      const c = document.createElement('canvas');
+      c.width = Math.max(2, Math.round(this.W * scale / 2) * 2);
+      c.height = Math.max(2, Math.round(this.H * scale / 2) * 2);
+      const g = c.getContext('2d', { alpha: false });
+      const frames = [];
+      let failure, encoder;
+      this._recording = true;
+      try {
+        const config = { codec: 'vp8', width: c.width, height: c.height, framerate: fps,
+          bitrate: opts.bitsPerSecond || 8e6, hardwareAcceleration: 'prefer-software' };
+        if (!(await VideoEncoder.isConfigSupported(config)).supported) throw new Error('NO_VP8');
+        encoder = new VideoEncoder({ output: chunk => {
+          const data = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(data);
+          frames.push({ data, ms: Math.round(chunk.timestamp / 1000), key: chunk.type === 'key' });
+        }, error: err => { failure = err; } });
+        encoder.configure(config);
+        const keyInterval = Math.max(1, Math.round(fps * 2));
+        for (let i = 0; i < count; i++) {
+          if (failure || this.destroyed) throw failure || new Error('DESTROYED');
+          const t = i / (count - 1), yaw = TAU * t;
+          this.orientation = i === count - 1 ? q0 : qMul(qMul(qAxis(1, 0, 0, .55 * Math.sin(2 * yaw)), qAxis(0, 1, 0, yaw)), q0);
+          this.zoom = zoom;
+          this._render();
+          g.fillStyle = this.theme.paper;
+          g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(this.sky, 0, 0, c.width, c.height);
+          g.drawImage(this.canvas, 0, 0, c.width, c.height);
+          const frame = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+          try { encoder.encode(frame, { keyFrame: i % keyInterval === 0 }); } finally { frame.close(); }
+          if (i % 4 === 3) await new Promise(resolve => setTimeout(resolve, 0));
+          while (encoder.encodeQueueSize > 8 && !failure) await new Promise(resolve => setTimeout(resolve, 8));
+          if (opts.onProgress) opts.onProgress(t);
+        }
+        await encoder.flush();
+        if (failure || frames.length !== count) throw failure || new Error('INCOMPLETE_VIDEO');
+        return this._orbitWebM(frames, c.width, c.height, fps);
+      } finally {
+        if (encoder && encoder.state !== 'closed') encoder.close();
+        this.orientation = q0;
+        this.zoom = zoom;
+        this._recording = false;
+        this.dirty = true;
+      }
+    }
+
+    _orbitWebM(frames, width, height, fps) {
+      // WebM: one VP8 track, millisecond timecodes, and a cluster per keyframe.
+      const bytes = (...values) => Uint8Array.from(values);
+      const uint = (n, size = 1) => {
+        const a = new Uint8Array(size);
+        for (let i = size - 1; i >= 0; i--) { a[i] = n % 256; n = Math.floor(n / 256); }
+        return a;
+      };
+      const str = s => new TextEncoder().encode(s);
+      const element = (id, ...parts) => {
+        const size = parts.reduce((n, part) => n + (part.size ?? part.byteLength), 0);
+        let length = 1;
+        while (size >= 2 ** (7 * length) - 1) length++;
+        return new Blob([uint(id, Math.ceil(id.toString(16).length / 2)), uint(size + 2 ** (7 * length), length), ...parts]);
+      };
+      const num = (id, n, length) => element(id, uint(n, length));
+      const text = (id, value) => element(id, str(value));
+      const header = element(0x1a45dfa3, num(0x4286, 1), num(0x42f7, 1), num(0x42f2, 4), num(0x42f3, 8), text(0x4282, 'webm'), num(0x4287, 2), num(0x4285, 2));
+      const duration = new ArrayBuffer(8);
+      new DataView(duration).setFloat64(0, frames.length * 1000 / fps);
+      const info = element(0x1549a966, num(0x2ad7b1, 1000000, 3), element(0x4489, duration), text(0x4d80, 'Orbit'), text(0x5741, 'Orbit'));
+      const tracks = element(0x1654ae6b, element(0xae, num(0xd7, 1), num(0x73c5, 1), num(0x83, 1), text(0x86, 'V_VP8'), num(0x23e383, Math.round(1e9 / fps), 4), element(0xe0, num(0xb0, width, 2), num(0xba, height, 2))));
+      const clusters = [];
+      let blocks = [], base = 0;
+      for (const frame of frames) {
+        if (frame.key && blocks.length) { clusters.push(element(0x1f43b675, num(0xe7, base, 4), ...blocks)); blocks = []; }
+        if (!blocks.length) base = frame.ms;
+        const delta = frame.ms - base;
+        blocks.push(element(0xa3, bytes(0x81, delta >> 8, delta & 255, frame.key ? 0x80 : 0), frame.data));
+      }
+      if (blocks.length) clusters.push(element(0x1f43b675, num(0xe7, base, 4), ...blocks));
+      return new Blob([header, element(0x18538067, info, tracks, ...clusters)], { type: 'video/webm' });
+    }
+
+    _recordOrbit(opts) {
+      return new Promise((resolve) => {
+        if (this._recording) { resolve(null); return; }
+        if (typeof MediaRecorder === 'undefined' || !this.canvas.captureStream) {
+          this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: new Error('NO_RECORDER') }));
+          resolve(null);
+          return;
+        }
+        const fps = opts.fps || 30;
+        const scale = opts.scale || 2;
+        const dur = opts.duration || clamp((TAU / Math.max(0.02, this.opts.sweep)) * 0.25, 5, 24);
+        const w = this.W, h = this.H;
+        const c = document.createElement('canvas');
+        c.width = Math.round(w * scale);
+        c.height = Math.round(h * scale);
+        c.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1';
+        document.body.appendChild(c);
+        const g = c.getContext('2d');
+        const q0 = this.orientation.slice();
+        const prevRun = this.run;
+        this._recording = true;
+        this.focus = null;
+        this.velocity = [0, 0];
+
+        let stream;
+        try { stream = c.captureStream(fps); } catch (err) {
+          this._recording = false;
+          this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
+          resolve(null);
+          return;
+        }
+        const mimes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+        const mime = mimes.find(m => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) || '';
+        let rec;
+        try {
+          rec = new MediaRecorder(stream, Object.assign({ videoBitsPerSecond: opts.bitsPerSecond || 8e6 }, mime ? { mimeType: mime } : {}));
+        } catch (err) {
+          this._recording = false;
+          try { stream.getTracks().forEach(t => t.stop()); } catch (e) { /* 忽略 */ }
+          this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
+          resolve(null);
+          return;
+        }
+
+        const chunks = [];
+        rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+        const finish = (ok) => {
+          this._recording = false;
+          this.orientation = q0;
+          this.run = prevRun;
+          this.dirty = true;
+          try { stream.getTracks().forEach(t => t.stop()); } catch (e) { /* 忽略 */ }
+          try { c.remove(); } catch (e) { /* 忽略 */ }
+          const blob = new Blob(chunks, { type: rec.mimeType || mime || 'video/webm' });
+          resolve(ok && blob.size > 1000 ? blob : null);
+        };
+        rec.onstop = () => finish(true);
+        rec.onerror = () => finish(false);
+
+        const draw = () => {
+          g.fillStyle = this.theme.paper;
+          g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(this.sky, 0, 0, c.width, c.height);
+          g.drawImage(this.canvas, 0, 0, c.width, c.height);
+        };
+
+        // 首帧
+        this.orientation = q0;
+        this._render();
+        draw();
+        rec.start();
+        const t0 = performance.now();
+        const tick = (now) => {
+          const t = clamp((now - t0) / 1000 / dur, 0, 1);
+          const yaw = TAU * t;
+          const pitch = 0.55 * Math.sin(2 * yaw);
+          const path = qMul(qAxis(1, 0, 0, pitch), qAxis(0, 1, 0, yaw));
+          this.orientation = qMul(path, q0);
+          this._render();
+          draw();
+          if (opts.onProgress) opts.onProgress(t);
+          if (t < 1) {
+            requestAnimationFrame(tick);
+          } else {
+            this.orientation = q0;
+            this._render();
+            draw();
+            setTimeout(() => { try { rec.stop(); } catch (e) { finish(false); } }, 120);
+          }
+        };
+        requestAnimationFrame(tick);
+      });
     }
 
     destroy() {

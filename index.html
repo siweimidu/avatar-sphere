@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>互动星球</title>
-<meta name="description" content="输入 X handle，拉取关注与粉丝，生成一颗会滚动的互动星球。">
+<meta name="description" content="输入 X handle，按公开帖子里的回复与提及计算互动分，生成一颗会滚动的互动星球。">
 <meta name="theme-color" content="#faf9f5">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23efe9dc' stroke='%23c9c0ac'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23c96442'/%3E%3C/svg%3E">
 <style id="as-fonts">
@@ -805,10 +805,11 @@ button,input{font:inherit;color:inherit}
 .stage .as-card{right:14px;bottom:14px}
 
 /* ── 底栏 ── */
-.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 16px;border-top:1px solid var(--line);background:rgba(255,254,251,.62)}
-.legend{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.bar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:11px 16px;border-top:1px solid var(--line);background:rgba(255,254,251,.62)}
+.legend,.topn{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.topn{border-left:1px solid var(--line);padding-left:8px;margin-left:2px}
 .lg{
-  display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;
+  display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;
   border:1px solid transparent;border-radius:999px;background:none;cursor:pointer;
   font-size:11.5px;color:var(--muted);transition:background .14s linear,color .14s linear,border-color .14s linear;
 }
@@ -816,6 +817,13 @@ button,input{font:inherit;color:inherit}
 .lg b{font-family:var(--mono);font-weight:400;font-size:10.5px;opacity:.65}
 .lg:hover{color:var(--ink);background:rgba(120,110,90,.07)}
 .lg[aria-pressed="true"]{color:var(--ink);border-color:var(--line2);background:var(--surface)}
+.topn button{
+  height:26px;padding:0 9px;border:1px solid transparent;border-radius:999px;background:none;
+  cursor:pointer;font-size:11px;color:var(--muted);font-family:var(--mono);
+  transition:background .14s linear,color .14s linear,border-color .14s linear;
+}
+.topn button:hover{color:var(--ink);background:rgba(120,110,90,.07)}
+.topn button[aria-pressed="true"]{color:var(--ink);border-color:var(--line2);background:var(--surface)}
 .ctrl{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .speed{display:inline-flex;align-items:center;gap:8px;padding:0 8px 0 2px;font-size:11.5px;color:var(--muted);white-space:nowrap}
 .speed input{width:96px;accent-color:var(--accent);cursor:pointer}
@@ -830,6 +838,7 @@ button,input{font:inherit;color:inherit}
 .btn.icon{width:32px;padding:0;font-size:15px;line-height:1}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .btn.primary:hover{background:var(--accent);border-color:var(--accent)}
+.btn[disabled]{opacity:.6;cursor:progress}
 
 .status{margin:0 4px;min-height:18px;font-size:12px;color:var(--muted)}
 .status.is-bad{color:#b3452f}
@@ -867,7 +876,7 @@ button,input{font:inherit;color:inherit}
       <div class="avatar" id="avatar"></div>
       <div class="who-id">
         <b id="pname">还没有载入账号</b>
-        <span id="phandle">输入 handle 后回车，拉取关注与粉丝数据</span>
+        <span id="phandle">输入 handle 后回车，按公开互动计算圈子</span>
       </div>
       <div class="nums" id="nums"></div>
     </header>
@@ -877,7 +886,8 @@ button,input{font:inherit;color:inherit}
     </div>
 
     <footer class="bar">
-      <div class="legend" id="legend" aria-label="按关系筛选"></div>
+      <div class="legend" id="legend" aria-label="按互动方向筛选"></div>
+      <div class="topn" id="topN" aria-label="展示人数"></div>
       <div class="ctrl">
         <label class="speed">倍速
           <input id="speed" type="range" min="0" max="3" step="0.1" value="1" aria-label="旋转倍速">
@@ -888,6 +898,7 @@ button,input{font:inherit;color:inherit}
         <button class="btn icon" id="zoomIn" type="button" aria-label="放大" title="放大">+</button>
         <button class="btn" id="reset" type="button" title="复位视角">复位</button>
         <button class="btn" id="download" type="button">下载图片</button>
+        <button class="btn" id="downloadVideo" type="button">下载视频</button>
       </div>
     </footer>
   </section>
@@ -1922,8 +1933,10 @@ button,input{font:inherit;color:inherit}
         this.dirty = true;
       }
 
-      // 姿态：聚焦补间 > 拖拽惯性 > 自动滚转
-      if (this.focus) {
+      // 姿态：聚焦补间 > 拖拽惯性 > 自动滚转（录制视频时由 exportVideo 接管）
+      if (this._recording) {
+        // 录制中不自动改姿态，由 exportVideo 的帧循环驱动
+      } else if (this.focus) {
         const dur = reduced() ? 1 : 620;
         const t = clamp((now - this.focus.time) / dur, 0, 1);
         const e = this._easeOutBack(t, 1.06);
@@ -2235,6 +2248,196 @@ button,input{font:inherit;color:inherit}
       return null;
     }
 
+    /* 录制视频：按当前缩放与当前朝向，完整滚一圈（偏航 2π + 俯仰摆动，首尾姿态相同，可循环）。
+       返回 Promise<Blob|null>。opts: { duration, fps, scale, bitsPerSecond, onProgress } */
+    exportVideo(opts = {}) {
+      if (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined') {
+        return this._encodeOrbit(opts).catch(() => this._recordOrbit(opts));
+      }
+      return this._recordOrbit(opts);
+    }
+
+    async _encodeOrbit(opts) {
+      if (this._recording || !this.W || !this.H) return null;
+      const fps = opts.fps || 30;
+      const duration = opts.duration || clamp((TAU / Math.max(0.02, this.opts.sweep)) * 0.25, 5, 24);
+      const count = Math.max(2, Math.round(duration * fps));
+      const scale = opts.scale || 2;
+      const q0 = this.orientation.slice(), zoom = this.zoom;
+      const c = document.createElement('canvas');
+      c.width = Math.max(2, Math.round(this.W * scale / 2) * 2);
+      c.height = Math.max(2, Math.round(this.H * scale / 2) * 2);
+      const g = c.getContext('2d', { alpha: false });
+      const frames = [];
+      let failure, encoder;
+      this._recording = true;
+      try {
+        const config = { codec: 'vp8', width: c.width, height: c.height, framerate: fps,
+          bitrate: opts.bitsPerSecond || 8e6, hardwareAcceleration: 'prefer-software' };
+        if (!(await VideoEncoder.isConfigSupported(config)).supported) throw new Error('NO_VP8');
+        encoder = new VideoEncoder({ output: chunk => {
+          const data = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(data);
+          frames.push({ data, ms: Math.round(chunk.timestamp / 1000), key: chunk.type === 'key' });
+        }, error: err => { failure = err; } });
+        encoder.configure(config);
+        const keyInterval = Math.max(1, Math.round(fps * 2));
+        for (let i = 0; i < count; i++) {
+          if (failure || this.destroyed) throw failure || new Error('DESTROYED');
+          const t = i / (count - 1), yaw = TAU * t;
+          this.orientation = i === count - 1 ? q0 : qMul(qMul(qAxis(1, 0, 0, .55 * Math.sin(2 * yaw)), qAxis(0, 1, 0, yaw)), q0);
+          this.zoom = zoom;
+          this._render();
+          g.fillStyle = this.theme.paper;
+          g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(this.sky, 0, 0, c.width, c.height);
+          g.drawImage(this.canvas, 0, 0, c.width, c.height);
+          const frame = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+          try { encoder.encode(frame, { keyFrame: i % keyInterval === 0 }); } finally { frame.close(); }
+          if (i % 4 === 3) await new Promise(resolve => setTimeout(resolve, 0));
+          while (encoder.encodeQueueSize > 8 && !failure) await new Promise(resolve => setTimeout(resolve, 8));
+          if (opts.onProgress) opts.onProgress(t);
+        }
+        await encoder.flush();
+        if (failure || frames.length !== count) throw failure || new Error('INCOMPLETE_VIDEO');
+        return this._orbitWebM(frames, c.width, c.height, fps);
+      } finally {
+        if (encoder && encoder.state !== 'closed') encoder.close();
+        this.orientation = q0;
+        this.zoom = zoom;
+        this._recording = false;
+        this.dirty = true;
+      }
+    }
+
+    _orbitWebM(frames, width, height, fps) {
+      // WebM: one VP8 track, millisecond timecodes, and a cluster per keyframe.
+      const bytes = (...values) => Uint8Array.from(values);
+      const uint = (n, size = 1) => {
+        const a = new Uint8Array(size);
+        for (let i = size - 1; i >= 0; i--) { a[i] = n % 256; n = Math.floor(n / 256); }
+        return a;
+      };
+      const str = s => new TextEncoder().encode(s);
+      const element = (id, ...parts) => {
+        const size = parts.reduce((n, part) => n + (part.size ?? part.byteLength), 0);
+        let length = 1;
+        while (size >= 2 ** (7 * length) - 1) length++;
+        return new Blob([uint(id, Math.ceil(id.toString(16).length / 2)), uint(size + 2 ** (7 * length), length), ...parts]);
+      };
+      const num = (id, n, length) => element(id, uint(n, length));
+      const text = (id, value) => element(id, str(value));
+      const header = element(0x1a45dfa3, num(0x4286, 1), num(0x42f7, 1), num(0x42f2, 4), num(0x42f3, 8), text(0x4282, 'webm'), num(0x4287, 2), num(0x4285, 2));
+      const duration = new ArrayBuffer(8);
+      new DataView(duration).setFloat64(0, frames.length * 1000 / fps);
+      const info = element(0x1549a966, num(0x2ad7b1, 1000000, 3), element(0x4489, duration), text(0x4d80, 'Orbit'), text(0x5741, 'Orbit'));
+      const tracks = element(0x1654ae6b, element(0xae, num(0xd7, 1), num(0x73c5, 1), num(0x83, 1), text(0x86, 'V_VP8'), num(0x23e383, Math.round(1e9 / fps), 4), element(0xe0, num(0xb0, width, 2), num(0xba, height, 2))));
+      const clusters = [];
+      let blocks = [], base = 0;
+      for (const frame of frames) {
+        if (frame.key && blocks.length) { clusters.push(element(0x1f43b675, num(0xe7, base, 4), ...blocks)); blocks = []; }
+        if (!blocks.length) base = frame.ms;
+        const delta = frame.ms - base;
+        blocks.push(element(0xa3, bytes(0x81, delta >> 8, delta & 255, frame.key ? 0x80 : 0), frame.data));
+      }
+      if (blocks.length) clusters.push(element(0x1f43b675, num(0xe7, base, 4), ...blocks));
+      return new Blob([header, element(0x18538067, info, tracks, ...clusters)], { type: 'video/webm' });
+    }
+
+    _recordOrbit(opts) {
+      return new Promise((resolve) => {
+        if (this._recording) { resolve(null); return; }
+        if (typeof MediaRecorder === 'undefined' || !this.canvas.captureStream) {
+          this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: new Error('NO_RECORDER') }));
+          resolve(null);
+          return;
+        }
+        const fps = opts.fps || 30;
+        const scale = opts.scale || 2;
+        const dur = opts.duration || clamp((TAU / Math.max(0.02, this.opts.sweep)) * 0.25, 5, 24);
+        const w = this.W, h = this.H;
+        const c = document.createElement('canvas');
+        c.width = Math.round(w * scale);
+        c.height = Math.round(h * scale);
+        c.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1';
+        document.body.appendChild(c);
+        const g = c.getContext('2d');
+        const q0 = this.orientation.slice();
+        const prevRun = this.run;
+        this._recording = true;
+        this.focus = null;
+        this.velocity = [0, 0];
+
+        let stream;
+        try { stream = c.captureStream(fps); } catch (err) {
+          this._recording = false;
+          this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
+          resolve(null);
+          return;
+        }
+        const mimes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+        const mime = mimes.find(m => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) || '';
+        let rec;
+        try {
+          rec = new MediaRecorder(stream, Object.assign({ videoBitsPerSecond: opts.bitsPerSecond || 8e6 }, mime ? { mimeType: mime } : {}));
+        } catch (err) {
+          this._recording = false;
+          try { stream.getTracks().forEach(t => t.stop()); } catch (e) { /* 忽略 */ }
+          this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
+          resolve(null);
+          return;
+        }
+
+        const chunks = [];
+        rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+        const finish = (ok) => {
+          this._recording = false;
+          this.orientation = q0;
+          this.run = prevRun;
+          this.dirty = true;
+          try { stream.getTracks().forEach(t => t.stop()); } catch (e) { /* 忽略 */ }
+          try { c.remove(); } catch (e) { /* 忽略 */ }
+          const blob = new Blob(chunks, { type: rec.mimeType || mime || 'video/webm' });
+          resolve(ok && blob.size > 1000 ? blob : null);
+        };
+        rec.onstop = () => finish(true);
+        rec.onerror = () => finish(false);
+
+        const draw = () => {
+          g.fillStyle = this.theme.paper;
+          g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(this.sky, 0, 0, c.width, c.height);
+          g.drawImage(this.canvas, 0, 0, c.width, c.height);
+        };
+
+        // 首帧
+        this.orientation = q0;
+        this._render();
+        draw();
+        rec.start();
+        const t0 = performance.now();
+        const tick = (now) => {
+          const t = clamp((now - t0) / 1000 / dur, 0, 1);
+          const yaw = TAU * t;
+          const pitch = 0.55 * Math.sin(2 * yaw);
+          const path = qMul(qAxis(1, 0, 0, pitch), qAxis(0, 1, 0, yaw));
+          this.orientation = qMul(path, q0);
+          this._render();
+          draw();
+          if (opts.onProgress) opts.onProgress(t);
+          if (t < 1) {
+            requestAnimationFrame(tick);
+          } else {
+            this.orientation = q0;
+            this._render();
+            draw();
+            setTimeout(() => { try { rec.stop(); } catch (e) { finish(false); } }, 120);
+          }
+        };
+        requestAnimationFrame(tick);
+      });
+    }
+
     destroy() {
       this.destroyed = true;
       cancelAnimationFrame(this._raf);
@@ -2329,15 +2532,20 @@ button,input{font:inherit;color:inherit}
 (function () {
   'use strict';
   var API = 'https://api.fxtwitter.com/2/profile/';
-  var CACHE_KEY = 'orbit:v1:last';
+  var CACHE_KEY = 'orbit:v2:last';
   var CACHE_TTL = 10 * 60 * 1000;
+  /* xcircle.me 公开的互动权重：回复 3、引用 2、提及 1.5、转发 1；30 天减半 */
+  var W = { reply: 3, quote: 2, mention: 1.5, repost: 1 };
+  var DAY = 86400;
+  var TOP_OPTIONS = [8, 24, 50, 0]; // 0 = 全部
   var $ = function (id) { return document.getElementById(id); };
 
   var form = $('lookup'), input = $('handle'), goBtn = $('go'), statusEl = $('status');
   var avatarEl = $('avatar'), pnameEl = $('pname'), phandleEl = $('phandle'), numsEl = $('nums');
-  var legendEl = $('legend'), playBtn = $('play'), speedEl = $('speed'), speedOut = $('speedOut');
+  var legendEl = $('legend'), topNEl = $('topN'), playBtn = $('play'), speedEl = $('speed'), speedOut = $('speedOut');
   var loading = false;
-  var current = null; // { handle, people, profile }
+  var videoBusy = false;
+  var current = null; // { handle, people(ranked), profile, topN }
 
   var ball = new AvatarSphere('#ball', {
     items: [],
@@ -2346,8 +2554,8 @@ button,input{font:inherit;color:inherit}
     sweep: 0.1,
     theme: 'light',
     emphasis: true,
-    groupLabels: { mutual: '互关', followers: '粉丝', following: '关注' },
-    labels: { interactions: '粉丝', visit: '打开主页', save: '下载图片' },
+    groupLabels: { mutual: '双向互动', sent: '我发出的', received: '对方发来的' },
+    labels: { interactions: '互动分', visit: '打开主页', save: '下载图片' },
     chrome: { search: false, dock: false, detail: true, hint: false }
   });
   window.ball = ball;
@@ -2368,6 +2576,7 @@ button,input{font:inherit;color:inherit}
     return s;
   }
 
+  /* ── 网络：带重试，fxtwitter 的状态接口会偶发 404/500 ── */
   function api(url) {
     return fetch(url, { headers: { Accept: 'application/json' } }).then(function (res) {
       return res.text().then(function (text) {
@@ -2383,12 +2592,176 @@ button,input{font:inherit;color:inherit}
       });
     });
   }
+  function apiRetry(url, tries) {
+    var n = 0;
+    function attempt() {
+      return api(url).catch(function (err) {
+        var retryable = err && (err.code === 404 || err.code === 500 || err.code === 429 || !err.code);
+        if (retryable && n < (tries || 3)) {
+          n++;
+          return new Promise(function (r) { setTimeout(r, 600 + n * 500); }).then(attempt);
+        }
+        throw err;
+      });
+    }
+    return attempt();
+  }
 
   function friendly(err, handle) {
     if (err && err.code === 429) return 'fxtwitter 限流了，等几十秒再点「生成」重试';
-    if (err && err.code === 404) return 'fxtwitter 返回 404：账号不存在，或它的资料接口暂时不可用，稍后点「生成」重试';
-    if (err && err.message === 'NO_LISTS') return '名单接口暂时没返回数据（fxtwitter 限流或账号受限），稍后再试';
+    if (err && err.code === 404) return 'fxtwitter 返回 404：账号不存在，或它的接口暂时不可用，稍后点「生成」重试';
+    if (err && err.message === 'NO_EVENTS') return '没找到 @' + handle + ' 的公开回复/提及互动（可能需要更多帖子，或接口暂时没返回）';
     return '拉取失败：' + ((err && err.message) || err);
+  }
+
+  /* ── 互动打分（xcircle 公开算法） ── */
+  function stripLeadingMentions(text) {
+    var s = String(text || '');
+    var m = s.match(/^(?:\s*@[A-Za-z0-9_]{1,32})+/);
+    if (m) s = s.slice(m[0].length);
+    return s;
+  }
+  function mentionsIn(text) {
+    var s = stripLeadingMentions(text);
+    var out = [], re = /@([A-Za-z0-9_]{1,32})/g, m;
+    while ((m = re.exec(s))) out.push(m[1]);
+    return out;
+  }
+  function flattenStatuses(pages) {
+    var out = [], seen = new Set();
+    (pages || []).forEach(function (res) {
+      (res || []).forEach(function (r) {
+        var arr = r && r.type === 'thread' && Array.isArray(r.statuses) ? r.statuses : [r];
+        arr.forEach(function (s) {
+          if (!s || !s.id || seen.has(s.id)) return;
+          seen.add(s.id);
+          out.push(s);
+        });
+      });
+    });
+    return out;
+  }
+  function computePeople(target, statuses, nowSec) {
+    var tl = target.toLowerCase();
+    var events = [];
+    var seen = new Set();
+    var people = new Map(); // lower -> user info
+    function remember(u) {
+      if (!u || !u.screen_name) return;
+      var k = String(u.screen_name).toLowerCase();
+      var cur = people.get(k);
+      if (!cur || (!cur.avatar_url && u.avatar_url)) people.set(k, u);
+    }
+    function push(other, dir, type, time, sid) {
+      if (!other) return;
+      var k = String(other).toLowerCase();
+      if (k === tl) return;
+      var key = k + '|' + dir + '|' + type + '|' + (sid || '');
+      if (seen.has(key)) return;
+      seen.add(key);
+      events.push({ other: k, dir: dir, type: type, time: time || nowSec });
+    }
+    statuses.forEach(function (s) {
+      var author = s.author && s.author.screen_name;
+      if (!author) return;
+      var isTarget = author.toLowerCase() === tl;
+      var replyTo = s.replying_to && s.replying_to.screen_name;
+      var time = Number(s.created_timestamp) || (Date.parse(s.created_at) / 1000) || nowSec;
+      var card = s.embed_card && s.embed_card.type === 'tweet' ? s.embed_card : null;
+      var quoted = card && card.author && card.author.screen_name;
+      var sid = s.id || '';
+      if (isTarget) {
+        remember(s.author);
+        if (replyTo && replyTo.toLowerCase() !== tl) {
+          remember({ screen_name: replyTo });
+          push(replyTo, 'out', 'reply', time, sid);
+        }
+        mentionsIn(s.text).forEach(function (h) {
+          push(h, 'out', 'mention', time, sid);
+          remember({ screen_name: h });
+        });
+        if (quoted) { remember(card.author); push(quoted, 'out', 'quote', time, sid); }
+      } else {
+        if (replyTo && replyTo.toLowerCase() === tl) {
+          remember(s.author);
+          push(author, 'in', 'reply', time, sid);
+        }
+        mentionsIn(s.text).forEach(function (h) {
+          if (h.toLowerCase() === tl) {
+            remember(s.author);
+            push(author, 'in', 'mention', time, sid);
+          }
+        });
+        if (quoted && quoted.toLowerCase() === tl) {
+          remember(s.author);
+          push(author, 'in', 'quote', time, sid);
+        }
+      }
+    });
+
+    // 按 (对方, 方向, 类型, UTC 日) 去重并累加权重，再按日 0.7 次方求和
+    var per = new Map();
+    events.forEach(function (e) {
+      var day = new Date(e.time * 1000).toISOString().slice(0, 10);
+      var ageDays = Math.max(0, (nowSec - e.time) / DAY);
+      var w = (W[e.type] || 1) * Math.pow(0.5, ageDays / 30);
+      var rec = per.get(e.other);
+      if (!rec) { rec = { out: {}, in: {}, nOut: 0, nIn: 0, types: {} }; per.set(e.other, rec); }
+      var bucket = e.dir === 'out' ? rec.out : rec.in;
+      bucket[day] = (bucket[day] || 0) + w;
+      if (e.dir === 'out') rec.nOut++; else rec.nIn++;
+      rec.types[e.type] = (rec.types[e.type] || 0) + 1;
+    });
+
+    function sumDays(bucket) {
+      var total = 0;
+      Object.keys(bucket).forEach(function (d) { total += Math.pow(bucket[d], 0.7); });
+      return total;
+    }
+    var list = [];
+    per.forEach(function (rec, k) {
+      var A = sumDays(rec.out), B = sumDays(rec.in);
+      if (A <= 0 && B <= 0) return;
+      var score = (A + B) * (1 + (A > 0 && B > 0 ? Math.min(A, B) / Math.max(A, B) : 0));
+      var group = A > 0 && B > 0 ? 'mutual' : (A > 0 ? 'sent' : 'received');
+      var u = people.get(k) || { screen_name: k };
+      var handle = u.screen_name || k;
+      list.push({
+        id: handle,
+        name: u.name || handle,
+        handle: handle,
+        avatar: u.avatar_url ? String(u.avatar_url).replace('_normal.', '_400x400.') : null,
+        value: Math.max(0.1, Math.round(score * 10) / 10),
+        group: group,
+        url: 'https://x.com/' + handle,
+        score: Math.round(score * 10) / 10,
+        sent: Math.round(A * 10) / 10,
+        received: Math.round(B * 10) / 10,
+        nOut: rec.nOut,
+        nIn: rec.nIn
+      });
+    });
+    list.sort(function (a, b) { return b.score - a.score; });
+    return list;
+  }
+
+  /* ── 抓取：profile + 时间线（含回复、线程），最多 3 页 ── */
+  function fetchStatuses(base) {
+    var pages = [];
+    function page(cursor, depth) {
+      var url = base + '/statuses?count=100&with_replies=1&groupthreads=1' +
+        (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
+      return apiRetry(url, 4).then(function (d) {
+        var res = d.results || [];
+        pages.push(res);
+        var bottom = d.cursor && d.cursor.bottom;
+        if (bottom && depth < 2 && res.length) {
+          return page(bottom, depth + 1).catch(function () { return pages; });
+        }
+        return pages;
+      });
+    }
+    return page('', 0);
   }
 
   function readCache(handle) {
@@ -2405,38 +2778,11 @@ button,input{font:inherit;color:inherit}
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ handle: handle, t: Date.now(), data: data })); } catch (e) { /* 忽略 */ }
   }
 
-  function mergePeople(followers, following) {
-    var map = new Map();
-    function add(u, rel) {
-      if (!u || !u.screen_name) return;
-      var key = String(u.screen_name).toLowerCase();
-      var e = map.get(key);
-      if (!e) { e = { u: u, follower: false, following: false }; map.set(key, e); }
-      e[rel] = true;
-    }
-    (followers || []).forEach(function (u) { add(u, 'follower'); });
-    (following || []).forEach(function (u) { add(u, 'following'); });
-    var people = [];
-    map.forEach(function (e) {
-      var u = e.u;
-      people.push({
-        id: u.screen_name,
-        name: u.name || u.screen_name,
-        handle: u.screen_name,
-        avatar: String(u.avatar_url || '').replace('_normal.', '_400x400.') || null,
-        value: Math.max(1, Number(u.followers) || 1),
-        group: e.follower && e.following ? 'mutual' : (e.follower ? 'followers' : 'following'),
-        url: 'https://x.com/' + u.screen_name
-      });
-    });
-    return people;
-  }
-
   function renderProfile(profile) {
     if (!profile) {
       avatarEl.style.backgroundImage = '';
       pnameEl.textContent = '还没有载入账号';
-      phandleEl.textContent = '输入 handle 后回车，拉取关注与粉丝数据';
+      phandleEl.textContent = '输入 handle 后回车，按公开互动计算圈子';
       numsEl.innerHTML = '';
       return;
     }
@@ -2444,27 +2790,22 @@ button,input{font:inherit;color:inherit}
     avatarEl.style.backgroundImage = pic ? 'url("' + pic.replace(/"/g, '%22') + '")' : '';
     pnameEl.textContent = profile.name || profile.screen_name;
     phandleEl.textContent = '@' + profile.screen_name;
+    var people = current ? current.people : [];
+    var totalScore = people.reduce(function (sum, p) { return sum + p.score; }, 0);
     var stats = [
-      ['粉丝', profile.followers],
-      ['关注', profile.following],
-      ['获赞', profile.likes],
-      ['帖子', profile.statuses]
+      ['互动人数', people.length],
+      ['互动总分', Math.round(totalScore * 10) / 10]
     ];
     numsEl.innerHTML = stats.map(function (s) {
       return '<div class="num"><b>' + fmt(s[1]) + '</b><i>' + s[0] + '</i></div>';
     }).join('');
   }
 
-  function renderLegend(people) {
-    var counts = { mutual: 0, followers: 0, following: 0 };
-    people.forEach(function (p) { counts[p.group] = (counts[p.group] || 0) + 1; });
-    var defs = [
-      ['mutual', '互关'],
-      ['followers', '粉丝'],
-      ['following', '关注']
-    ];
+  function renderLegend(list) {
+    var counts = { mutual: 0, sent: 0, received: 0 };
+    list.forEach(function (p) { counts[p.group] = (counts[p.group] || 0) + 1; });
+    var defs = [['mutual', '双向互动'], ['sent', '我发出的'], ['received', '对方发来的']];
     legendEl.innerHTML = '';
-    if (!people.length) return;
     defs.forEach(function (d) {
       if (!counts[d[0]]) return;
       var b = document.createElement('button');
@@ -2481,25 +2822,44 @@ button,input{font:inherit;color:inherit}
       b.appendChild(cnt);
       b.addEventListener('click', function () {
         ball.filter(ball.filterKey === d[0] ? 'all' : d[0]);
-        renderLegend(people);
+        renderLegend(list);
       });
       legendEl.appendChild(b);
     });
   }
 
-  function applyData(handle, data) {
-    var profile = data.profile;
-    var people = mergePeople(data.followers, data.following);
-    if (!people.length) {
-      var e = new Error('NO_LISTS');
-      throw e;
-    }
-    current = { handle: handle, people: people, profile: profile };
-    renderProfile(profile);
+  function renderTopN() {
+    topNEl.innerHTML = '';
+    if (!current) return;
+    TOP_OPTIONS.forEach(function (n) {
+      if (n > 0 && current.people.length < n) return;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = n > 0 ? n + ' 人' : '全部';
+      b.setAttribute('aria-pressed', String(current.topN === n));
+      b.addEventListener('click', function () {
+        if (current.topN === n) return;
+        current.topN = n;
+        showList();
+      });
+      topNEl.appendChild(b);
+    });
+  }
+
+  function showList() {
+    var list = current.topN > 0 ? current.people.slice(0, current.topN) : current.people.slice();
     ball.filterKey = 'all';
-    ball.setItems(people);
+    ball.setItems(list);
     ball.reset(true);
-    renderLegend(people);
+    renderLegend(list);
+    renderTopN();
+    say('@' + current.handle + '：共 ' + current.people.length + ' 人互动，当前展示 ' + list.length + ' 人 · 点击头像看详情');
+  }
+
+  function applyData(handle, data) {
+    current = { handle: handle, people: data.people, profile: data.profile, topN: 50 };
+    renderProfile(data.profile);
+    showList();
     document.title = '@' + handle + ' 的互动星球';
     try { history.replaceState(null, '', '?u=' + encodeURIComponent(handle)); } catch (err) { /* 忽略 */ }
   }
@@ -2510,14 +2870,14 @@ button,input{font:inherit;color:inherit}
       say('handle 只能包含字母、数字、下划线', true);
       return;
     }
-    if (loading) return;
+    if (loading || videoBusy) return;
     input.value = handle;
     loading = true;
     goBtn.disabled = true;
-    say('正在拉取 @' + handle + ' 的关注与粉丝…');
+    say('正在拉取 @' + handle + ' 的公开帖子与互动…');
 
     var cached = readCache(handle);
-    if (cached) {
+    if (cached && cached.people && cached.people.length) {
       try {
         applyData(handle, cached);
         say('已从本地缓存载入 @' + handle + '（10 分钟内不重复请求）');
@@ -2528,27 +2888,24 @@ button,input{font:inherit;color:inherit}
 
     var base = API + encodeURIComponent(handle);
     Promise.allSettled([
-      api(base),
-      api(base + '/followers?count=100'),
-      api(base + '/following?count=100')
+      apiRetry(base, 2),
+      fetchStatuses(base)
     ]).then(function (r) {
-      var prof = r[0], fol = r[1], fing = r[2];
-      var followers = fol.status === 'fulfilled' ? (fol.value.results || []) : null;
-      var following = fing.status === 'fulfilled' ? (fing.value.results || []) : null;
-      // profile 挂了但名单还在：降级用 handle 当资料，球照样能转
+      var prof = r[0], pages = r[1];
+      var statuses = pages.status === 'fulfilled' ? flattenStatuses(pages.value) : [];
       var profile = prof.status === 'fulfilled'
         ? (prof.value.user || prof.value)
         : { name: handle, screen_name: handle, avatar_url: null };
-      var data = { profile: profile, followers: followers, following: following };
-      if (!mergePeople(followers, following).length) {
-        throw prof.status !== 'fulfilled' ? prof.reason : new Error('NO_LISTS');
+      var nowSec = Date.now() / 1000;
+      var people = computePeople(handle, statuses, nowSec);
+      if (!people.length) {
+        throw prof.status !== 'fulfilled' ? prof.reason : new Error('NO_EVENTS');
       }
+      var data = { profile: profile, people: people, scanned: statuses.length };
       applyData(handle, data);
       writeCache(handle, data);
-      var partial = prof.status !== 'fulfilled' || followers === null || following === null;
-      say(partial
-        ? '部分数据没拉到（fxtwitter 限流或上游 404），已展示拿到的部分，稍后重试可补全'
-        : '已载入 @' + handle + '：' + current.people.length + ' 人 · 点击头像看详情', partial);
+      var partial = prof.status !== 'fulfilled' || pages.status !== 'fulfilled';
+      if (partial) say('部分数据没拉到（fxtwitter 限流或上游 404），已展示拿到的 ' + people.length + ' 人互动', true);
     }).catch(function (err) {
       say(friendly(err, handle), true);
     }).then(function () {
@@ -2563,9 +2920,7 @@ button,input{font:inherit;color:inherit}
     load(input.value);
   });
 
-  playBtn.addEventListener('click', function () {
-    ball.play();
-  });
+  playBtn.addEventListener('click', function () { ball.play(); });
   ball.host.addEventListener('sphere:play', function (e) {
     var running = e.detail && e.detail.running;
     playBtn.textContent = running ? '暂停' : '继续';
@@ -2583,6 +2938,7 @@ button,input{font:inherit;color:inherit}
   $('zoomIn').addEventListener('click', function () { ball.setZoom(ball.zoom * 1.24); });
   $('zoomOut').addEventListener('click', function () { ball.setZoom(ball.zoom / 1.24); });
   $('reset').addEventListener('click', function () { ball.reset(); });
+
   $('download').addEventListener('click', function () {
     var name = (current && current.handle ? current.handle : 'sphere') + '-orbit.png';
     var url = ball.exportPNG({ filename: name, returnDataUrl: true });
@@ -2595,9 +2951,38 @@ button,input{font:inherit;color:inherit}
     a.remove();
   });
 
-  window.orbit = { load: load, ball: ball, get current() { return current; } };
+  /* 视频：按当前缩放与当前朝向完整滚一圈，首尾一致可循环 */
+  $('downloadVideo').addEventListener('click', function () {
+    if (videoBusy || loading || !current || !current.people.length) return;
+    var btn = this;
+    videoBusy = true;
+    btn.disabled = true;
+    var name = (current && current.handle ? current.handle : 'sphere') + '-orbit';
+    say('正在按当前缩放录制完整滚动视频…');
+    ball.exportVideo({
+      onProgress: function (t) { btn.textContent = '录制中 ' + Math.round(t * 100) + '%'; }
+    }).then(function (blob) {
+      if (!blob) throw new Error('EMPTY_VIDEO');
+      var ext = blob.type.indexOf('mp4') > -1 ? '.mp4' : '.webm';
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name + ext;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      say('已下载 ' + name + ext + '（' + (blob.size / 1048576).toFixed(1) + ' MB，按当前缩放与视角完整滚一圈）');
+    }).catch(function () {
+      say('视频导出失败，请保持页面在前台后重试', true);
+    }).finally(function () {
+      videoBusy = false;
+      btn.disabled = false;
+      btn.textContent = '下载视频';
+    });
+  });
 
-  /* 首次进入：URL 带 ?u= 就用它，否则默认 LogicalMatrix */
+  window.orbit = { load: load, ball: ball, get current() { return current; }, computePeople: computePeople };
+
   var q = new URLSearchParams(location.search).get('u');
   input.value = q || 'LogicalMatrix';
   load(input.value);

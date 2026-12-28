@@ -1,36 +1,39 @@
 # 互动星球 · Orbit
 
-输入一个 X handle，页面通过 fxtwitter 公开接口拉取该账号的关注与粉丝，生成一颗可拖拽、会滚动的头像球。
+输入一个 X handle，页面通过 fxtwitter 公开接口读取公开帖子与回复，只把实际发生过公开互动的人放进头像球；单纯互关、粉丝或关注关系不计入。
 
 **线上：https://siweimidu.github.io/avatar-sphere/**
 
 ## 数据来源
 
-全部来自 fxtwitter 公开接口（无需 key，CORS 允许 `*`）：
+全部来自 fxtwitter 公开接口（无需 key）：
 
 | 请求 | 用途 |
 |---|---|
-| `GET https://api.fxtwitter.com/2/profile/{handle}` | 账号资料与统计：粉丝 / 关注 / 获赞 / 帖子 |
-| `GET https://api.fxtwitter.com/2/profile/{handle}/followers?count=100` | 该账号的粉丝（前 100） |
-| `GET https://api.fxtwitter.com/2/profile/{handle}/following?count=100` | 该账号关注的人（前 100） |
+| `GET https://api.fxtwitter.com/2/profile/{handle}` | 账号头像、名称等资料 |
+| `GET https://api.fxtwitter.com/2/profile/{handle}/statuses?count=100&with_replies=1&groupthreads=1` | 公开帖子与回复；按游标最多读取 3 页 |
 
-合并去重后按关系分组：**互关**（两边都在）、**粉丝**（只关注他）、**关注**（只在他关注列表里）。
-球上每个头像的权重取该账号自己的粉丝数（`followers` 字段），所以大账号在正面更大。
+只纳入回复、引用和文本提及里确实出现的对象，不会把纯粉丝、纯关注或互关关系直接算作互动。分为**双向互动**、**我发出的**、**对方发来的**。
+
+评分参照 xcircle.me 的公开算法：回复 3、引用 2、提及 1.5、转发 1；每 30 天减半；同一人同方向同 UTC 日的事件按 `n^0.7` 降权；最终分数为 `(A+B) × (1 + min(A,B)/max(A,B))`（单向互动时平衡项为 0）。球上头像大小按互动分排列。
 
 - 结果按 handle 缓存在 `localStorage` 10 分钟，避免重复请求触发限流。
-- fxtwitter 限流（429）或上游 404 时，页面会提示并保留已拿到的部分；profile 挂了但名单在，球照样能生成。
-- 头像走 `pbs.twimg.com`（支持 CORS），画布不被污染，可直接导出 PNG。
+- fxtwitter 限流（429）或上游接口错误时会有限重试；时间线后续页失败时保留已成功读取页面，并提示结果可能不完整。profile 挂了不会回退到粉丝名单。
+- 头像走 `pbs.twimg.com`（支持 CORS），画布不被污染，可直接导出 PNG 和视频。
 
 ## 界面
 
 整页只有：handle 输入框（含 `@` 前缀与「生成」）、账号资料条、带球的卡片、底栏控件。
 
+- 资料条显示互动人数和互动总分
 - **倍速**：滑块 0–3×，映射到自动滚转角速度 `0.1 × 倍速` rad/s，默认 1×
 - **暂停 / 继续**：停止或恢复自动滚转（空格键同样生效）
 - **− / +**：缩放（0.62×–3.6×）
 - **复位**：姿态与缩放回到初始
 - **下载图片**：把当前球体导出为 2 倍分辨率 PNG（文件名 `{handle}-orbit.png`）
-- **图例**：互关 / 粉丝 / 关注，点击可按关系筛选
+- **下载视频**：按当前缩放与朝向开始，完整滚动一圈后回到起始朝向；优先用 WebCodecs 编码 VP8 WebM，支持 MediaRecorder 的浏览器会自动回退
+- **图例**：双向互动 / 我发出的 / 对方发来的，点击可按方向筛选
+- **人数**：8 / 24 / 50 / 全部，按互动分从高到低展示
 - 球体交互：拖动带惯性、滚轮/双指缩放、悬停提示、点击头像弹详情卡
 - URL 参数 `?u=handle` 可直达某个账号，默认载入 `LogicalMatrix`
 
@@ -46,7 +49,7 @@ sphere-globe/
 ├── assets/fonts.css + fonts/ Newsreader / Poppins / Lora（latin 子集自托管）
 └── tools/
     ├── build-single.mjs     打包 orbit-standalone.html
-    ├── test-app.mjs         假数据替身：验收 UI、控件、分组、PNG 导出
+    ├── test-app.mjs         假数据替身：验收打分、分组、人数、控件与 PNG/视频导出
     ├── probe.mjs            headless Chrome 截图 + console/异常抓取
     └── bench.mjs            球体容量实测
 ```
