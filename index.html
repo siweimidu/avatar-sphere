@@ -3,11 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>互动星球 · AvatarSphere — 把互动过的人排成一颗会转的球</title>
-<meta name="description" content="零依赖 Canvas 2D 伪 3D 头像球：斐波那契布点、四元数姿态、正交投影与切向仿射压缩。可拖拽、可缩放、可搜索，三行代码挂到任意网站。">
-<meta property="og:title" content="互动星球 · AvatarSphere">
-<meta property="og:description" content="零依赖头像球：拖动带惯性，点一下把人送到正面。三行代码接入。">
-<meta property="og:type" content="website">
+<title>互动星球</title>
+<meta name="description" content="输入 X handle，拉取关注与粉丝，生成一颗会滚动的互动星球。">
 <meta name="theme-color" content="#faf9f5">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23efe9dc' stroke='%23c9c0ac'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23c96442'/%3E%3C/svg%3E">
 <style id="as-fonts">
@@ -246,6 +243,7 @@
   font-family: var(--as-font-sans);
   -webkit-tap-highlight-color: transparent;
 }
+.as-root [hidden] { display: none !important; }
 
 .as-root[data-theme="dark"] {
   --as-paper: #262624;
@@ -727,990 +725,176 @@
 }
 
 </style>
-<style id="as-site">
-/* ── 展示站样式 · Claude 亮色编辑风 ──────────────────────────
-   纸底 #faf9f5 / 陶土红 #c96442 / 墨 #3d3929 / 衬线 Newsreader
-   ───────────────────────────────────────────────────────── */
-
-:root {
-  --paper: #faf9f5;
-  --paper-2: #f5f4ef;
-  --surface: #fffefb;
-  --ink: #28261b;
-  --ink-2: #3d3929;
-  --muted: #6e6d68;
-  --faint: #9b988c;
-  --line: #e3e0d4;
-  --line-2: #dad9d4;
-  --accent: #c96442;
-  --accent-soft: #f4e0d5;
-  --sage: #788c5d;
-  --serif: Newsreader, Georgia, "Songti SC", "Source Han Serif SC", "Noto Serif SC", serif;
-  --sans: Poppins, ui-sans-serif, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --mono: "Geist Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
-  --ease: cubic-bezier(0.2, 1, 0.3, 1);
-  --ease-back: cubic-bezier(0.18, 1.28, 0.34, 1);
-  --page: min(1240px, calc(100vw - 64px));
+<style>
+:root{
+  --paper:#faf9f5; --surface:#fffefb; --ink:#28261b; --ink2:#3d3929; --muted:#6e6d68;
+  --faint:#9b988c; --line:#e3e0d4; --line2:#dad9d4; --accent:#c96442;
+  --serif:Newsreader,Georgia,"Songti SC","Source Han Serif SC",serif;
+  --sans:Poppins,ui-sans-serif,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:"Geist Mono",ui-monospace,Menlo,monospace;
+  --ease:cubic-bezier(.2,1,.3,1);
 }
-
-* { box-sizing: border-box; }
-
-html { -webkit-text-size-adjust: 100%; }
-
-body {
-  margin: 0;
-  background: var(--paper);
-  color: var(--ink-2);
-  font-family: var(--sans);
-  font-size: 15px;
-  line-height: 1.65;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{
+  margin:0; padding:26px 20px 36px; background:var(--paper); color:var(--ink2);
+  font-family:var(--sans); font-size:14px; line-height:1.5;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  display:flex; justify-content:center;
 }
+button,input{font:inherit;color:inherit}
+::selection{background:#f4e0d5;color:var(--ink)}
 
-/* 极轻的纸纹，避免大面积纯色发死 */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.5;
-  background-image:
-    radial-gradient(1px 1px at 20% 30%, rgba(122, 96, 58, 0.055) 50%, transparent 51%),
-    radial-gradient(1px 1px at 72% 68%, rgba(122, 96, 58, 0.045) 50%, transparent 51%),
-    radial-gradient(1px 1px at 44% 84%, rgba(122, 96, 58, 0.05) 50%, transparent 51%);
-  background-size: 220px 220px, 300px 300px, 170px 170px;
-}
+.app{width:min(1020px,100%);display:flex;flex-direction:column;gap:14px}
 
-a { color: inherit; }
+/* ── 顶栏：输入 handle ── */
+.lookup{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.brand{
+  font-family:var(--serif);font-weight:400;font-size:24px;letter-spacing:-.01em;
+  color:var(--ink);white-space:nowrap;display:flex;align-items:baseline;gap:8px;
+}
+.brand i{font-style:normal;font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
+.field{
+  flex:1;min-width:260px;display:flex;align-items:center;gap:6px;
+  height:46px;padding:4px 4px 4px 16px;border-radius:999px;
+  background:var(--surface);border:1px solid var(--line2);
+  box-shadow:0 1px 2px rgba(60,45,25,.05),0 8px 22px -14px rgba(60,45,25,.25);
+  transition:border-color .2s var(--ease),box-shadow .2s var(--ease);
+}
+.field:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px rgba(201,100,66,.12),0 8px 22px -14px rgba(60,45,25,.25)}
+.field .at{color:var(--faint);font-family:var(--serif);font-size:18px;margin-right:2px}
+.field input{
+  flex:1;min-width:0;height:100%;border:0;outline:none;background:none;
+  font-size:14.5px;letter-spacing:.01em;color:var(--ink);
+}
+.field input::placeholder{color:var(--faint)}
+.go{
+  height:38px;padding:0 20px;border:0;border-radius:999px;cursor:pointer;
+  background:var(--ink);color:var(--paper);font-size:13px;letter-spacing:.02em;
+  transition:background .16s linear,transform .2s cubic-bezier(.18,1.28,.34,1);
+  white-space:nowrap;
+}
+.go:hover{background:var(--accent)}
+.go:active{transform:scale(.95)}
+.go[disabled]{opacity:.55;cursor:progress}
 
-::selection { background: var(--accent-soft); color: var(--ink); }
-
-.wrap { width: var(--page); margin: 0 auto; position: relative; z-index: 1; }
-
-/* ── 顶部 ── */
-.nav {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  backdrop-filter: blur(18px) saturate(1.3);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
-  background: rgba(250, 249, 245, 0.86); /* 旧浏览器兜底 */
-  background: color-mix(in srgb, var(--paper) 82%, transparent);
-  border-bottom: 1px solid var(--line);
-}
-.nav-in {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  height: 62px;
-  width: var(--page);
-  margin: 0 auto;
-}
-.brand { display: flex; align-items: baseline; gap: 9px; text-decoration: none; }
-.brand b {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 20px;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-}
-.brand i {
-  font-style: normal;
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-.nav-links { margin-left: auto; display: flex; align-items: center; gap: 26px; }
-.nav-links a {
-  font-size: 12.5px;
-  text-decoration: none;
-  color: var(--muted);
-  transition: color 160ms linear;
-}
-.nav-links a:hover { color: var(--accent); }
-.tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 11px 5px 9px;
-  border: 1px solid var(--line-2);
-  border-radius: 999px;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  color: var(--muted);
-  background: var(--surface);
-}
-.tag::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--sage);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sage) 18%, transparent);
+/* ── 卡片 ── */
+.card{
+  position:relative;display:flex;flex-direction:column;overflow:hidden;
+  border-radius:28px;border:1px solid var(--line);
+  background:radial-gradient(120% 90% at 62% 30%,#fffefb 0%,#f8f6ee 44%,#f1eee3 100%);
+  box-shadow:0 1px 2px rgba(60,45,25,.04),0 26px 60px -40px rgba(60,45,25,.5),inset 0 1px 0 rgba(255,255,255,.7);
 }
 
-/* ── Hero ── */
-.hero {
-  display: grid;
-  grid-template-columns: minmax(340px, 0.86fr) 1.14fr;
-  gap: clamp(24px, 4vw, 64px);
-  align-items: center;
-  padding: clamp(28px, 4vw, 56px) 0 clamp(20px, 3vw, 36px);
+.who{display:flex;align-items:center;gap:14px;padding:15px 22px;border-bottom:1px solid var(--line);background:rgba(255,254,251,.55)}
+.avatar{
+  flex:none;width:44px;height:44px;border-radius:50%;background:#efe9dc center/cover no-repeat;
+  border:1px solid var(--line2);
 }
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-.eyebrow::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(to right, var(--accent-soft), transparent);
-}
-h1 {
-  margin: 18px 0 0;
-  font-family: var(--serif);
-  font-weight: 300;
-  font-size: clamp(32px, 3.7vw, 54px);
-  line-height: 1.12;
-  letter-spacing: -0.025em;
-  color: var(--ink);
-}
-h1 em { font-style: italic; color: var(--accent); white-space: nowrap; }
-.lede {
-  max-width: 42ch;
-  margin: 18px 0 0;
-  font-family: var(--serif);
-  font-size: clamp(15px, 1.15vw, 17px);
-  line-height: 1.62;
-  color: var(--muted);
-}
-.lede b { font-weight: 500; color: var(--ink-2); }
+.who-id{min-width:0;display:flex;flex-direction:column;gap:1px}
+.who-id b{font-family:var(--serif);font-weight:500;font-size:19px;line-height:1.15;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw}
+.who-id span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
+.nums{margin-left:auto;display:flex;gap:24px}
+.num{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.num b{font-family:var(--serif);font-weight:400;font-size:20px;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.num i{font-style:normal;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
 
-.stats {
-  display: flex;
-  gap: 26px;
-  margin: 30px 0 0;
-  padding: 20px 0 0;
-  border-top: 1px solid var(--line);
-}
-.stat { display: flex; flex-direction: column; gap: 2px; }
-.stat b {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 34px;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.stat i {
-  font-style: normal;
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
+.stage{position:relative;height:min(64vh,590px);min-height:360px}
+#ball{position:absolute;inset:0}
+.stage .as-root{--as-cx:50%;--as-cy:50%;--as-r:.385}
+.stage .as-card{right:14px;bottom:14px}
 
-.filters { display: flex; flex-wrap: wrap; gap: 7px; margin: 26px 0 0; }
-.chip {
-  appearance: none;
-  border: 1px solid var(--line-2);
-  background: var(--surface);
-  color: var(--muted);
-  font: inherit;
-  font-size: 12.5px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: color 160ms linear, border-color 160ms linear, background 160ms linear,
-    transform 220ms var(--ease-back);
+/* ── 底栏 ── */
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 16px;border-top:1px solid var(--line);background:rgba(255,254,251,.62)}
+.legend{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lg{
+  display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;
+  border:1px solid transparent;border-radius:999px;background:none;cursor:pointer;
+  font-size:11.5px;color:var(--muted);transition:background .14s linear,color .14s linear,border-color .14s linear;
 }
-.chip:hover { color: var(--ink); border-color: var(--faint); }
-.chip:active { transform: scale(0.95); }
-.chip[aria-pressed="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+.lg i{width:8px;height:8px;border-radius:50%;display:block}
+.lg b{font-family:var(--mono);font-weight:400;font-size:10.5px;opacity:.65}
+.lg:hover{color:var(--ink);background:rgba(120,110,90,.07)}
+.lg[aria-pressed="true"]{color:var(--ink);border-color:var(--line2);background:var(--surface)}
+.ctrl{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.speed{display:inline-flex;align-items:center;gap:8px;padding:0 8px 0 2px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.speed input{width:96px;accent-color:var(--accent);cursor:pointer}
+.speed output{font-family:var(--mono);font-size:11px;color:var(--ink);min-width:36px;text-align:right}
+.btn{
+  height:32px;padding:0 12px;border:1px solid var(--line2);border-radius:999px;background:var(--surface);
+  cursor:pointer;font-size:12px;color:var(--ink2);white-space:nowrap;
+  transition:background .14s linear,border-color .14s linear,transform .18s cubic-bezier(.18,1.28,.34,1);
 }
-.chip span { margin-left: 6px; font-family: var(--mono); font-size: 10px; opacity: 0.6; }
+.btn:hover{border-color:var(--faint);background:#fff}
+.btn:active{transform:scale(.94)}
+.btn.icon{width:32px;padding:0;font-size:15px;line-height:1}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.btn.primary:hover{background:var(--accent);border-color:var(--accent)}
 
-/* 互动榜：和球联动的紧凑列表 */
-.board { margin-top: 24px; }
-.board-h {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding-bottom: 9px;
-  border-bottom: 1px solid var(--line-2);
-  font-family: var(--mono);
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-.board ol { list-style: none; margin: 0; padding: 0; }
-.board li {
-  display: grid;
-  grid-template-columns: 24px 1fr auto;
-  gap: 10px;
-  align-items: baseline;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--line);
-}
-.board li > b {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  font-weight: 400;
-  color: var(--accent);
-}
-.board li > i {
-  font-family: var(--serif);
-  font-style: normal;
-  font-size: 14px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.board li button {
-  appearance: none;
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink-2);
-  text-align: left;
-  cursor: pointer;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-  transition: color 140ms linear;
-}
-.board li button small {
-  font-size: 11.5px;
-  color: var(--faint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.board li button:hover { color: var(--accent); }
+.status{margin:0 4px;min-height:18px;font-size:12px;color:var(--muted)}
+.status.is-bad{color:#b3452f}
 
-/* 舞台 */
-.stage {
-  position: relative;
-  height: min(74vh, 680px);
-  min-height: 420px;
-  border-radius: 28px;
-  background:
-    radial-gradient(120% 90% at 62% 34%, #fffefb 0%, #f8f6ee 42%, #f1eee3 100%);
-  border: 1px solid var(--line);
-  box-shadow:
-    0 1px 2px rgba(60, 45, 25, 0.04),
-    0 26px 60px -40px rgba(60, 45, 25, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  overflow: hidden;
+@media (max-width:760px){
+  body{padding:16px 12px 24px}
+  .brand{font-size:20px}
+  .brand i{display:none}
+  .who{flex-wrap:wrap;padding:12px 14px;gap:10px}
+  .who-id b{max-width:58vw}
+  .who-id span{max-width:70vw}
+  .nums{margin-left:0;width:100%;gap:20px;padding-top:2px}
+  .num{align-items:flex-start}
+  .stage{height:52vh;min-height:330px}
+  .stage .as-root{--as-r:.42}
+  .bar{padding:10px 12px;gap:8px}
+  .ctrl{margin-left:0;width:100%;justify-content:flex-start}
+  .stage .as-card{left:10px;right:10px;bottom:10px;width:auto}
 }
-.stage .as-root { --as-cx: 52%; --as-cy: 47%; --as-r: 0.355; }
-.stage::after {
-  /* 舞台右下角的坐标系刻度，编辑感 */
-  content: "GLOBE · 63 NODES";
-  position: absolute;
-  left: 17px;
-  bottom: 13px;
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.18em;
-  color: var(--faint);
-  opacity: 0.75;
-  pointer-events: none;
-}
-
-.mount-note {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 14px 0 0;
-  font-size: 11.5px;
-  color: var(--faint);
-}
-.mount-note code {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--muted);
-  background: var(--paper-2);
-  border: 1px solid var(--line);
-  padding: 2px 6px;
-  border-radius: 5px;
-}
-
-/* ── 通用分节 ── */
-.sec { padding: clamp(52px, 7vw, 104px) 0 0; }
-.sec-head {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
-}
-.sec-head .idx {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.16em;
-  color: var(--accent);
-}
-.sec-head h2 {
-  margin: 0;
-  font-family: var(--serif);
-  font-weight: 300;
-  font-size: clamp(24px, 2.6vw, 34px);
-  letter-spacing: -0.02em;
-  color: var(--ink);
-}
-.sec-head p { margin: 0 0 0 auto; font-size: 12.5px; color: var(--faint); }
-
-/* 原理列表 */
-.steps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0; }
-.step {
-  display: grid;
-  grid-template-columns: 42px 1fr;
-  gap: 4px 18px;
-  padding: 26px 30px 26px 0;
-  border-bottom: 1px solid var(--line);
-}
-.step:nth-child(odd) { padding-right: 34px; border-right: 1px solid var(--line); }
-.step:nth-child(even) { padding-left: 34px; }
-.step:last-child, .step:nth-last-child(2) { border-bottom: 0; }
-.step .n {
-  font-family: var(--serif);
-  font-size: 26px;
-  font-weight: 400;
-  line-height: 1.1;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-}
-.step h3 {
-  margin: 0;
-  font-size: 14.5px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--ink);
-}
-.step p { margin: 6px 0 0; font-size: 13px; line-height: 1.66; color: var(--muted); }
-.step code, .lede code, p code, td code, li code {
-  font-family: var(--mono);
-  font-size: 0.88em;
-  color: var(--ink);
-  background: var(--paper-2);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 0.5px 4px;
-  white-space: nowrap;
-}
-
-/* 代码块 */
-.codegrid {
-  display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
-  gap: 26px;
-  padding-top: 30px;
-  align-items: start;
-}
-.codecard {
-  position: relative;
-  border-radius: 18px;
-  border: 1px solid #3e3e38;
-  background: #23231f;
-  overflow: hidden;
-  box-shadow: 0 1px 2px rgba(40, 38, 27, 0.3), 0 30px 60px -40px rgba(40, 38, 27, 0.7);
-}
-.codecard header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 11px 14px;
-  border-bottom: 1px solid #3a3a34;
-  background: #26261f;
-}
-.codecard header span {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #9b988c;
-}
-.copy {
-  margin-left: auto;
-  appearance: none;
-  border: 1px solid #44443d;
-  background: transparent;
-  color: #b7b5a9;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  padding: 3px 9px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: color 140ms linear, border-color 140ms linear, background 140ms linear;
-}
-.copy:hover { color: #faf9f5; border-color: #6e6d68; }
-.copy.is-done { color: #8ca06f; border-color: #556640; }
-.codecard pre {
-  margin: 0;
-  padding: 16px 16px 18px;
-  overflow-x: auto;
-  font-family: var(--mono);
-  font-size: 12.2px;
-  line-height: 1.62;
-  color: #f0ede2;
-  tab-size: 2;
-}
-.codecard pre .c { color: #97948a; }
-.codecard pre .k { color: #e08a68; }
-.codecard pre .s { color: #c2d3a8; }
-.codecard pre .n { color: #e3cf94; }
-.codewrap { padding-top: 30px; }
-
-/* 参数表 */
-.tablewrap { padding-top: 26px; overflow-x: auto; }
-.tablewrap + .tablewrap { padding-top: 40px; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th {
-  text-align: left;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--faint);
-  font-weight: 500;
-  padding: 0 16px 10px 0;
-  border-bottom: 1px solid var(--line-2);
-}
-td {
-  padding: 11px 16px 11px 0;
-  border-bottom: 1px solid var(--line);
-  vertical-align: top;
-  color: var(--muted);
-}
-td:first-child {
-  font-family: var(--mono);
-  font-size: 11.6px;
-  color: var(--ink);
-  white-space: nowrap;
-}
-td:nth-child(2) {
-  font-family: var(--mono);
-  font-size: 11.4px;
-  color: var(--accent);
-  white-space: nowrap;
-}
-td:nth-child(3) { color: var(--muted); }
-tbody tr:hover td {
-  background: #f7f5ee;
-  background: color-mix(in srgb, var(--paper-2) 70%, transparent);
-}
-
-.foot {
-  margin-top: clamp(64px, 8vw, 110px);
-  border-top: 1px solid var(--line);
-  padding: 26px 0 46px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px 26px;
-  align-items: baseline;
-  font-size: 12px;
-  color: var(--faint);
-}
-.foot b {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 15px;
-  color: var(--ink-2);
-}
-.foot span:last-child { margin-left: auto; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; }
-
-/* ── 滚动进场 ──
-   默认完全可见（无 JS / 爬虫 / 整页截图 / 打印都读得到全部内容）；
-   只有 IntersectionObserver 观察到进入视口时，才补一段上浮淡入动画。 */
-[data-reveal].is-in {
-  animation: as-rise 700ms var(--ease) both;
-  animation-delay: var(--d, 0ms);
-}
-@keyframes as-rise {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: none; }
-}
-
-/* ── 05 换成你的数据 ── */
-.builder {
-  display: grid;
-  grid-template-columns: 1.25fr 0.75fr;
-  gap: 26px;
-  padding-top: 30px;
-  align-items: start;
-}
-.builder-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.drop {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 26px 16px;
-  border: 1.5px dashed var(--line-2);
-  border-radius: 16px;
-  background: var(--surface);
-  text-align: center;
-  cursor: pointer;
-  transition: border-color 180ms var(--ease), background 180ms var(--ease), transform 220ms var(--ease-back);
-}
-.drop:hover,
-.drop.is-over {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent-soft) 35%, var(--surface));
-  transform: translateY(-1px);
-}
-.drop svg {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.drop b { font-size: 13.5px; font-weight: 500; color: var(--ink); }
-.drop small { font-size: 11.5px; color: var(--faint); }
-#json {
-  width: 100%;
-  min-height: 168px;
-  resize: vertical;
-  padding: 14px 16px;
-  border: 1px solid var(--line-2);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--ink-2);
-  font-family: var(--mono);
-  font-size: 12px;
-  line-height: 1.62;
-  outline: none;
-  transition: border-color 160ms linear, box-shadow 160ms linear;
-}
-#json:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
-}
-.builder-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-}
-.builder-row label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 11.5px;
-  color: var(--muted);
-}
-.builder-row select {
-  font: inherit;
-  font-size: 12px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line-2);
-  border-radius: 8px;
-  padding: 4px 8px;
-  outline: none;
-}
-.builder-row input[type="range"] { width: 86px; accent-color: var(--accent); }
-.chip-solid {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
-}
-.chip-solid:hover { color: var(--paper); background: var(--accent); border-color: var(--accent); }
-.builder-msg {
-  margin: 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-.builder-msg.is-bad { color: #b3452f; }
-.builder-note {
-  padding: 18px 18px 16px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--paper-2);
-}
-.builder-note b {
-  display: block;
-  margin-bottom: 10px;
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-.builder-note pre {
-  margin: 0 0 12px;
-  font-family: var(--mono);
-  font-size: 11.4px;
-  line-height: 1.68;
-  color: var(--ink-2);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-.builder-note p { margin: 0; font-size: 12px; color: var(--muted); }
-
-@media (max-width: 900px) {
-  .builder { grid-template-columns: 1fr; }
-}
-
-/* ── 响应式 ── */
-@media (max-width: 1024px) {
-  :root { --page: calc(100vw - 40px); }
-  .hero { grid-template-columns: 1fr; gap: 28px; }
-  .stage { height: min(64vh, 560px); }
-  .stage .as-root { --as-cy: 46%; --as-r: 0.38; }
-  .lede { max-width: none; }
-  .codegrid { grid-template-columns: 1fr; }
-  .steps { grid-template-columns: 1fr; }
-  .step:nth-child(odd) { border-right: 0; padding-right: 0; }
-  .step:nth-child(even) { padding-left: 0; }
-  .step:nth-last-child(2) { border-bottom: 1px solid var(--line); }
-  .sec-head p { display: none; }
-}
-
-@media (max-width: 640px) {
-  :root { --page: calc(100vw - 28px); }
-  .nav-links { gap: 16px; }
-  .nav-links .tag { display: none; }
-  .mount-note { display: none; }
-  .stats { gap: 18px; }
-  .stat b { font-size: 26px; }
-  .stage { border-radius: 22px; min-height: 380px; }
-  .stage::after { display: none; }
-  .step { grid-template-columns: 32px 1fr; padding: 20px 0; }
-  .foot span:last-child { margin-left: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
-}
-
-/* 打印 / 存 PDF 时把未进场的段落也放出来，别留白页 */
-@media print {
-  .nav { position: static; }
-}
-
 </style>
 </head>
 <body>
+<main class="app">
+  <form class="lookup" id="lookup" autocomplete="off">
+    <div class="brand">互动星球<i>orbit</i></div>
+    <div class="field">
+      <span class="at">@</span>
+      <input id="handle" name="handle" type="text" placeholder="输入 X handle，例如 LogicalMatrix" spellcheck="false" autocapitalize="off" aria-label="X handle">
+      <button class="go" id="go" type="submit">生成</button>
+    </div>
+  </form>
 
-<header class="nav">
-  <div class="nav-in">
-    <a class="brand" href="#top">
-      <b>Orbit</b><i>互动星球</i>
-    </a>
-    <nav class="nav-links">
-      <a href="#how">原理</a>
-      <a href="#embed">接入</a>
-      <a href="#api">参数</a>
-      <span class="tag">v1.0 · 零依赖</span>
-    </nav>
-  </div>
-</header>
-
-<main class="wrap" id="top">
-
-  <section class="hero">
-    <div class="hero-copy">
-      <div class="eyebrow" data-reveal>01 — interaction sphere</div>
-      <h1 data-reveal style="--d:60ms">把互动过的人，<br><em>排成</em>一颗<br>会转的星球</h1>
-      <p class="lede" data-reveal style="--d:120ms">
-        63 个头像按<b>斐波那契螺旋</b>等面积铺在球面上，四元数控制姿态，正交投影加<b>切向仿射压缩</b>——每张脸都真的贴着球面在转。
-        拖动带惯性，松手继续滑；点一下，球会转过去把那张脸送到正面。
-      </p>
-
-      <div class="stats" data-reveal style="--d:180ms">
-        <div class="stat"><b data-count="count">0</b><i>互动对象</i></div>
-        <div class="stat"><b data-count="total">0</b><i>次互动</i></div>
-        <div class="stat"><b data-count="groups">0</b><i>来源分组</i></div>
+  <section class="card">
+    <header class="who">
+      <div class="avatar" id="avatar"></div>
+      <div class="who-id">
+        <b id="pname">还没有载入账号</b>
+        <span id="phandle">输入 handle 后回车，拉取关注与粉丝数据</span>
       </div>
+      <div class="nums" id="nums"></div>
+    </header>
 
-      <div class="filters" data-reveal style="--d:240ms" id="filters">
-        <button class="chip" type="button" data-group="all" aria-pressed="true">全部<span></span></button>
-        <button class="chip" type="button" data-group="mutual" aria-pressed="false">互相关注<span></span></button>
-        <button class="chip" type="button" data-group="followers" aria-pressed="false">我关注<span></span></button>
-        <button class="chip" type="button" data-group="mentioned" aria-pressed="false">提及我<span></span></button>
-      </div>
-
-      <div class="board" data-reveal style="--d:290ms">
-        <div class="board-h"><span>互动最多</span><span>top 3 · 点一行让球转过去</span></div>
-        <ol id="board"></ol>
-      </div>
-
-      <div class="mount-note" data-reveal style="--d:300ms">
-        拖动旋转 · 滚轮缩放 · 点击查看 · 双击空白复位 · <code>/</code> 搜索 · <code>空格</code> 停转
-      </div>
+    <div class="stage">
+      <div id="ball"></div>
     </div>
 
-    <div class="stage" data-reveal style="--d:80ms">
-      <div id="ball" data-avatar-sphere></div>
-    </div>
-  </section>
-
-  <section class="sec" id="how">
-    <div class="sec-head">
-      <span class="idx">02</span>
-      <h2>它凭什么看起来像一颗球</h2>
-      <p>没有 WebGL，没有 Three.js，全部是 Canvas 2D 的算术</p>
-    </div>
-
-    <div class="steps">
-      <article class="step" data-reveal>
-        <span class="n">1</span>
-        <div>
-          <h3>布点：斐波那契螺旋，等面积</h3>
-          <p>第 <code>i</code> 个点的纬度取 <code>y = 1 − 2(i+1)/n</code>，经度按黄金角 <code>i·π(3−√5)</code> 递进。点不会在极点堆积，几百个头像也均匀。人数少于 4 时会切到环状布点，免得挤成一条线。</p>
-        </div>
-      </article>
-
-      <article class="step" data-reveal style="--d:60ms">
-        <span class="n">2</span>
-        <div>
-          <h3>姿态：四元数，双轴滚转</h3>
-          <p>每帧把拖拽增量构造成绕水平轴的旋转，左乘当前姿态：<code>q ← rot(axis, |d|) · q</code>。自动播放时叠两条曲线——偏航一直转、俯仰 <code>0.55·sin 2t</code> 摆动，两极才会扫到正面，而不是永远只有赤道在动。</p>
-        </div>
-      </article>
-
-      <article class="step" data-reveal style="--d:120ms">
-        <span class="n">3</span>
-        <div>
-          <h3>投影：正交，不用透视</h3>
-          <p>旋转后的 <code>z</code> 只用来做三件事：排序（远的先画）、压暗（<code>alpha = 0.16 + 0.84·z^0.85</code>）、以及决定贴片的压缩量。屏幕坐标就是 <code>x·R + cx</code> 与 <code>cy − y·R</code>，便宜且永远不会被相机参数搞崩。</p>
-        </div>
-      </article>
-
-      <article class="step" data-reveal style="--d:180ms">
-        <span class="n">4</span>
-        <div>
-          <h3>贴片：2×2 仿射矩阵做切向压缩</h3>
-          <p>这是"贴在球面"的关键。头像不是永远画成圆，而是按切平面压成椭圆：<code>dx = 1 − (1−s)·x²/(1−z²)</code>、<code>dy = 1 − (1−s)·y²/(1−z²)</code>、<code>sh = (1−s)·xy/(1−z²)</code>。越靠边缘压得越扁，一张张脸就顺势弯到球的侧面去了。</p>
-        </div>
-      </article>
-
-      <article class="step" data-reveal style="--d:240ms">
-        <span class="n">5</span>
-        <div>
-          <h3>手感：指数摩擦 + 欠阻尼弹簧</h3>
-          <p>松手后的惯性用 <code>v ← v·exp(−4.6·dt)</code> 衰减，与帧率完全无关；悬停放大走 <code>k=130、阻尼 0.86</code> 的弹簧，会有一次可见的过冲再收住——"Q弹"就是这点过冲。点选认位用 620 ms 的 <code>easeOutBack</code>，转过一点再回来。</p>
-        </div>
-      </article>
-
-      <article class="step" data-reveal style="--d:300ms">
-        <span class="n">6</span>
-        <div>
-          <h3>省电：三层缓存</h3>
-          <p>球体本体（渐变 + 落影）烘进一张 1024 的纹理，缩放只做一次 <code>drawImage</code>；头像按 164 / 92 / 50 / 28 四级 mip 选最合适的一级画；整块画布只在 <code>dirty</code> 时重绘。100 个头像在 2 倍屏上稳定 60 fps。</p>
-        </div>
-      </article>
-    </div>
-  </section>
-
-  <section class="sec" id="embed">
-    <div class="sec-head">
-      <span class="idx">03</span>
-      <h2>三行挂到自己网站</h2>
-      <p>纯静态文件，任意后端 / CMS / 公众号图文外链都能用</p>
-    </div>
-
-    <div class="codegrid">
-      <div class="codecard" data-reveal>
-        <header><span>index.html</span><button class="copy" type="button">复制</button></header>
-<pre><code><span class="c">&lt;!-- 1. 样式 --&gt;</span>
-&lt;link rel=<span class="s">"stylesheet"</span> href=<span class="s">"./avatar-sphere.css"</span>&gt;
-
-<span class="c">&lt;!-- 2. 一个容器，给定高度 --&gt;</span>
-&lt;div id=<span class="s">"ball"</span> style=<span class="s">"height:640px"</span>&gt;&lt;/div&gt;
-
-<span class="c">&lt;!-- 3. 脚本 + 初始化 --&gt;</span>
-&lt;script src=<span class="s">"./avatar-sphere.js"</span>&gt;&lt;/script&gt;
-&lt;script&gt;
-  <span class="k">new</span> AvatarSphere(<span class="s">'#ball'</span>, {
-    url: <span class="s">'./data/people.json'</span>,   <span class="c">// 或直接 items: [...]</span>
-    sizeMode: <span class="s">'weight'</span>,           <span class="c">// 按互动量放大</span>
-    ringMode: <span class="s">'group'</span>,            <span class="c">// 分组描边</span>
-    sweep: <span class="n">0.1</span>                    <span class="c">// 自动滚转速度 rad/s</span>
-  });
-&lt;/script&gt;</code></pre>
-      </div>
-
-      <div class="codecard" data-reveal style="--d:80ms">
-        <header><span>data/people.json</span><button class="copy" type="button">复制</button></header>
-<pre><code>{
-  <span class="s">"people"</span>: [
-    {
-      <span class="s">"id"</span>:      <span class="s">"leewei"</span>,
-      <span class="s">"name"</span>:    <span class="s">"李维"</span>,
-      <span class="s">"handle"</span>:  <span class="s">"leewei"</span>,
-      <span class="s">"avatar"</span>:  <span class="s">"https://…/a.jpg"</span>,
-      <span class="s">"value"</span>:   <span class="n">412</span>,
-      <span class="s">"group"</span>:   <span class="s">"mutual"</span>,
-      <span class="s">"url"</span>:     <span class="s">"https://x.com/leewei"</span>
-    }
-  ]
-}
-
-<span class="c">// avatar 留空 → 按名字生成双色头像</span>
-<span class="c">// 字段名也认 avatar_url / username /</span>
-<span class="c">// count / category，不用改后端结构</span></code></pre>
-      </div>
-    </div>
-
-    <div class="codewrap">
-      <div class="codecard" data-reveal>
-        <header><span>懒人模式 · 一行属性即挂载</span><button class="copy" type="button">复制</button></header>
-<pre><code>&lt;div data-avatar-sphere data-src=<span class="s">"/api/people.json"</span>
-     data-theme=<span class="s">"light"</span> style=<span class="s">"height:560px"</span>&gt;&lt;/div&gt;
-
-<span class="c">// autoMount 会在 DOMContentLoaded 自动扫描并实例化，
-// 实例挂在元素上：document.querySelector('[data-avatar-sphere]').__sphere</span></code></pre>
-      </div>
-    </div>
-  </section>
-
-  <section class="sec" id="api">
-    <div class="sec-head">
-      <span class="idx">04</span>
-      <h2>参数与方法</h2>
-      <p>全部可运行时改，改完调 <code>filter()</code> 或 <code>setItems()</code> 即生效</p>
-    </div>
-
-    <div class="tablewrap" data-reveal>
-      <table>
-        <thead>
-          <tr><th>参数</th><th>默认</th><th>说明</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>items / url</td><td>null</td><td>数据数组或 JSON 地址；数组字段会自动适配 <code>name/handle/avatar/value/group/url</code> 的常见别名</td></tr>
-          <tr><td>sizeMode</td><td>'equal'</td><td><code>equal</code> 等大；<code>weight</code> 按 <code>value</code> 开方放大，最大 1.14 倍</td></tr>
-          <tr><td>ringMode</td><td>'group'</td><td><code>none</code> / <code>group</code> 按分组上色 / <code>value</code> 只给最高分描边</td></tr>
-          <tr><td>emphasis</td><td>true</td><td>让 <code>value</code> 最高的几个优先落在正面格位</td></tr>
-          <tr><td>autoRotate / sweep</td><td>true / 0.1</td><td>自动滚转开关与角速度（rad/s）；<code>prefers-reduced-motion</code> 下默认不动</td></tr>
-          <tr><td>zoom / minZoom / maxZoom</td><td>1 / 0.62 / 3.6</td><td>初始与缩放范围，滚轮、双指、按钮都走同一套夹取</td></tr>
-          <tr><td>theme</td><td>'light'</td><td><code>light</code> / <code>dark</code>；颜色也可以直接用 CSS 变量 <code>--as-*</code> 覆盖</td></tr>
-          <tr><td>chrome</td><td>全开</td><td><code>{ search, dock, detail, hint }</code> 逐个关闭内置 UI，只留球</td></tr>
-          <tr><td>maxItems</td><td>2500</td><td>超过就截断；实测 300 个仍 60 fps，800 个建议关 <code>sizeMode</code></td></tr>
-          <tr><td>onSelect / onReady</td><td>null</td><td>回调；同时也会在宿主元素上派发 <code>sphere:select</code> 等 CustomEvent</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="tablewrap" data-reveal style="--d:60ms">
-      <table>
-        <thead>
-          <tr><th>方法 / 事件</th><th>签名</th><th>作用</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>setItems()</td><td>(list)</td><td>整体换数据，重新建精灵、重新布点</td></tr>
-          <tr><td>filter()</td><td>(groupKey)</td><td>按分组过滤，<code>'all'</code> 复原；返回自身可链式</td></tr>
-          <tr><td>focusItem()</td><td>(id)</td><td>球转过去把目标送到正面，并弹详情卡</td></tr>
-          <tr><td>play()</td><td>(bool?)</td><td>停 / 转；不传参就是切换</td></tr>
-          <tr><td>setZoom() reset() clear()</td><td>(z) / () / ()</td><td>缩放、复位姿态、收起选中</td></tr>
-          <tr><td>stats()</td><td>()</td><td>当前视图的人数、总互动、分组统计</td></tr>
-          <tr><td>exportPNG()</td><td>(opts?)</td><td>导出当前画面 2 倍图；跨域头像需目标域开 CORS</td></tr>
-          <tr><td>sphere:ready</td><td>CustomEvent</td><td>头像全部加载完、精灵就绪</td></tr>
-          <tr><td>sphere:select</td><td>CustomEvent</td><td>选中某人，<code>detail</code> 就是那条数据</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="sec" id="custom">
-    <div class="sec-head">
-      <span class="idx">05</span>
-      <h2>换成你的数据</h2>
-      <p>拖入 JSON → 即时预览 → 下载属于你的单文件</p>
-    </div>
-
-    <div class="builder">
-      <div class="builder-col">
-        <label class="drop" id="drop" for="file">
-          <input id="file" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3"/></svg>
-          <b>拖入 JSON / CSV / 文本文件，或点击选择</b>
-          <small>JSON 数组或 { people: [...] }；CSV 认 name/value/group 表头；纯文本一行一个"名字,数值,分组"</small>
+    <footer class="bar">
+      <div class="legend" id="legend" aria-label="按关系筛选"></div>
+      <div class="ctrl">
+        <label class="speed">倍速
+          <input id="speed" type="range" min="0" max="3" step="0.1" value="1" aria-label="旋转倍速">
+          <output id="speedOut">1.0×</output>
         </label>
-
-        <textarea id="json" spellcheck="false" placeholder='[{"name":"张三","handle":"zhangsan","value":120,"group":"朋友"}]'></textarea>
-
-        <div class="builder-row">
-          <label>尺寸
-            <select id="opt-size">
-              <option value="weight">按互动量</option>
-              <option value="equal">等大</option>
-            </select>
-          </label>
-          <label>描边
-            <select id="opt-ring">
-              <option value="group">按分组</option>
-              <option value="value">最高分</option>
-              <option value="none">无</option>
-            </select>
-          </label>
-          <label>转速
-            <input id="opt-sweep" type="range" min="0" max="0.4" step="0.02" value="0.1">
-          </label>
-          <button class="chip chip-solid" id="apply" type="button">应用到球体</button>
-          <button class="chip" id="download" type="button">下载单文件 HTML</button>
-        </div>
-        <p class="builder-msg" id="msg">还没有载入自定义数据。</p>
+        <button class="btn primary" id="play" type="button">暂停</button>
+        <button class="btn icon" id="zoomOut" type="button" aria-label="缩小" title="缩小">−</button>
+        <button class="btn icon" id="zoomIn" type="button" aria-label="放大" title="放大">+</button>
+        <button class="btn" id="reset" type="button" title="复位视角">复位</button>
+        <button class="btn" id="download" type="button">下载图片</button>
       </div>
-
-      <div class="builder-note">
-        <b>最少只需要 name</b>
-<pre>[
-  { "name": "张三", "value": 120, "group": "朋友" },
-  { "name": "李四", "value": 86,  "group": "同事",
-    "avatar": "https://…/li.jpg" }
-]</pre>
-        <p>不写 <code>avatar</code> 会按名字生成淡彩纸片头像；<code>value</code> 决定大小与排序；<code>group</code> 决定彩环颜色与筛选项。也吃 CSV：带 <code>name,value,group</code> 表头，或每行 <code>名字,数值,分组</code>。</p>
-      </div>
-    </div>
+    </footer>
   </section>
 
-  <footer class="foot">
-    <b>AvatarSphere</b>
-    <span>零依赖 · 53 KB / gzip 16 KB · MIT</span>
-    <span>Claude 亮色主题 × 网页 Q 弹动效手感</span>
-    <span>CANVAS 2D / NO WEBGL</span>
-  </footer>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
 </main>
 
-<!-- 离线兜底：直接双击本文件（file://）时 fetch 会被浏览器拦，用这 8 条顶上 -->
-<script type="application/json" id="fallback-people">
-{"people":[
- {"id":"leewei","name":"李维","handle":"leewei","group":"mutual","value":412},
- {"id":"aliang_pm","name":"阿凉","handle":"aliang_pm","group":"mutual","value":388},
- {"id":"kaito_dev","name":"Kaito","handle":"kaito_dev","group":"mutual","value":357},
- {"id":"zhou_xm","name":"周小明","handle":"zhou_xm","group":"mutual","value":341},
- {"id":"ninaorl","name":"Nina Orlova","handle":"ninaorl","group":"followers","value":329},
- {"id":"laobai42","name":"老白","handle":"laobai42","group":"followers","value":318},
- {"id":"sofiamarch","name":"Sofia Marchetti","handle":"sofiamarch","group":"mentioned","value":305},
- {"id":"chenxu_w","name":"陈叙","handle":"chenxu_w","group":"mentioned","value":296}
-]}
-</script>
 <script>
 /*!
  * AvatarSphere 1.0.0 — 零依赖 · Canvas 2D 伪 3D 头像星球
@@ -2816,6 +2000,7 @@ tbody tr:hover td {
       this.freeze = 0;
       if (this.run) this.clear();
       this._syncChrome();
+      this.host.dispatchEvent(new CustomEvent('sphere:play', { detail: { running: this.run } }));
       this.dirty = true;
       return this;
     }
@@ -3140,941 +2325,282 @@ tbody tr:hover td {
 });
 
 </script>
-<script id="as-data" type="application/json">
-{
-  "generated": "2026-12-27",
-  "note": "通用样例数据。avatar 为 null 时组件按名字生成双色头像；换成真实头像 URL 即可（跨域导出 PNG 需头像域名开 CORS）。",
-  "people": [
-    {
-      "id": "leewei",
-      "name": "李维",
-      "handle": "leewei",
-      "group": "mutual",
-      "value": 412,
-      "avatar": null,
-      "url": "https://x.com/leewei"
-    },
-    {
-      "id": "aliang_pm",
-      "name": "阿凉",
-      "handle": "aliang_pm",
-      "group": "mutual",
-      "value": 388,
-      "avatar": null,
-      "url": "https://x.com/aliang_pm"
-    },
-    {
-      "id": "kaito_dev",
-      "name": "Kaito",
-      "handle": "kaito_dev",
-      "group": "mutual",
-      "value": 357,
-      "avatar": null,
-      "url": "https://x.com/kaito_dev"
-    },
-    {
-      "id": "zhou_xm",
-      "name": "周小明",
-      "handle": "zhou_xm",
-      "group": "mutual",
-      "value": 341,
-      "avatar": null,
-      "url": "https://x.com/zhou_xm"
-    },
-    {
-      "id": "ninaorl",
-      "name": "Nina Orlova",
-      "handle": "ninaorl",
-      "group": "followers",
-      "value": 329,
-      "avatar": null,
-      "url": "https://x.com/ninaorl"
-    },
-    {
-      "id": "laobai42",
-      "name": "老白",
-      "handle": "laobai42",
-      "group": "mutual",
-      "value": 318,
-      "avatar": null,
-      "url": "https://x.com/laobai42"
-    },
-    {
-      "id": "sofiamarch",
-      "name": "Sofia Marchetti",
-      "handle": "sofiamarch",
-      "group": "mentioned",
-      "value": 305,
-      "avatar": null,
-      "url": "https://x.com/sofiamarch"
-    },
-    {
-      "id": "chenxu_w",
-      "name": "陈叙",
-      "handle": "chenxu_w",
-      "group": "mutual",
-      "value": 296,
-      "avatar": null,
-      "url": "https://x.com/chenxu_w"
-    },
-    {
-      "id": "dkuznetsov",
-      "name": "Dmitri K.",
-      "handle": "dkuznetsov",
-      "group": "mutual",
-      "value": 287,
-      "avatar": null,
-      "url": "https://x.com/dkuznetsov"
-    },
-    {
-      "id": "linzhen_dev",
-      "name": "林榛",
-      "handle": "linzhen_dev",
-      "group": "followers",
-      "value": 279,
-      "avatar": null,
-      "url": "https://x.com/linzhen_dev"
-    },
-    {
-      "id": "yukitnb",
-      "name": "Yuki Tanabe",
-      "handle": "yukitnb",
-      "group": "mutual",
-      "value": 271,
-      "avatar": null,
-      "url": "https://x.com/yukitnb"
-    },
-    {
-      "id": "hanaidris",
-      "name": "Hana Idris",
-      "handle": "hanaidris",
-      "group": "mentioned",
-      "value": 264,
-      "avatar": null,
-      "url": "https://x.com/hanaidris"
-    },
-    {
-      "id": "wutong_ux",
-      "name": "吴桐",
-      "handle": "wutong_ux",
-      "group": "mutual",
-      "value": 258,
-      "avatar": null,
-      "url": "https://x.com/wutong_ux"
-    },
-    {
-      "id": "marcusfeld",
-      "name": "Marcus Feld",
-      "handle": "marcusfeld",
-      "group": "followers",
-      "value": 251,
-      "avatar": null,
-      "url": "https://x.com/marcusfeld"
-    },
-    {
-      "id": "suli_art",
-      "name": "苏梨",
-      "handle": "suli_art",
-      "group": "mutual",
-      "value": 246,
-      "avatar": null,
-      "url": "https://x.com/suli_art"
-    },
-    {
-      "id": "owenpark",
-      "name": "Owen Park",
-      "handle": "owenpark",
-      "group": "mutual",
-      "value": 238,
-      "avatar": null,
-      "url": "https://x.com/owenpark"
-    },
-    {
-      "id": "zhongxiao",
-      "name": "钟晓",
-      "handle": "zhongxiao",
-      "group": "mentioned",
-      "value": 231,
-      "avatar": null,
-      "url": "https://x.com/zhongxiao"
-    },
-    {
-      "id": "elena_rus",
-      "name": "Elena Rus",
-      "handle": "elena_rus",
-      "group": "mutual",
-      "value": 226,
-      "avatar": null,
-      "url": "https://x.com/elena_rus"
-    },
-    {
-      "id": "liangye",
-      "name": "梁野",
-      "handle": "liangye",
-      "group": "followers",
-      "value": 219,
-      "avatar": null,
-      "url": "https://x.com/liangye"
-    },
-    {
-      "id": "tomasvidal",
-      "name": "Tomás Vidal",
-      "handle": "tomasvidal",
-      "group": "mutual",
-      "value": 213,
-      "avatar": null,
-      "url": "https://x.com/tomasvidal"
-    },
-    {
-      "id": "shenyan_io",
-      "name": "沈砚",
-      "handle": "shenyan_io",
-      "group": "mutual",
-      "value": 208,
-      "avatar": null,
-      "url": "https://x.com/shenyan_io"
-    },
-    {
-      "id": "adanwosu",
-      "name": "Ada Nwosu",
-      "handle": "adanwosu",
-      "group": "mentioned",
-      "value": 202,
-      "avatar": null,
-      "url": "https://x.com/adanwosu"
-    },
-    {
-      "id": "guan_an",
-      "name": "顾岸",
-      "handle": "guan_an",
-      "group": "followers",
-      "value": 197,
-      "avatar": null,
-      "url": "https://x.com/guan_an"
-    },
-    {
-      "id": "julianree",
-      "name": "Julian Rée",
-      "handle": "julianree",
-      "group": "mutual",
-      "value": 191,
-      "avatar": null,
-      "url": "https://x.com/julianree"
-    },
-    {
-      "id": "hesai_lab",
-      "name": "何赛",
-      "handle": "hesai_lab",
-      "group": "mutual",
-      "value": 186,
-      "avatar": null,
-      "url": "https://x.com/hesai_lab"
-    },
-    {
-      "id": "mirakovac",
-      "name": "Mira Kovač",
-      "handle": "mirakovac",
-      "group": "followers",
-      "value": 181,
-      "avatar": null,
-      "url": "https://x.com/mirakovac"
-    },
-    {
-      "id": "xufu_type",
-      "name": "徐浮",
-      "handle": "xufu_type",
-      "group": "mutual",
-      "value": 176,
-      "avatar": null,
-      "url": "https://x.com/xufu_type"
-    },
-    {
-      "id": "ravimenon",
-      "name": "Ravi Menon",
-      "handle": "ravimenon",
-      "group": "mentioned",
-      "value": 172,
-      "avatar": null,
-      "url": "https://x.com/ravimenon"
-    },
-    {
-      "id": "chino_",
-      "name": "池野",
-      "handle": "chino_",
-      "group": "mutual",
-      "value": 168,
-      "avatar": null,
-      "url": "https://x.com/chino_"
-    },
-    {
-      "id": "clarabohm",
-      "name": "Clara Böhm",
-      "handle": "clarabohm",
-      "group": "mutual",
-      "value": 163,
-      "avatar": null,
-      "url": "https://x.com/clarabohm"
-    },
-    {
-      "id": "songyi",
-      "name": "宋亦",
-      "handle": "songyi",
-      "group": "followers",
-      "value": 159,
-      "avatar": null,
-      "url": "https://x.com/songyi"
-    },
-    {
-      "id": "noorhaddad",
-      "name": "Noor Haddad",
-      "handle": "noorhaddad",
-      "group": "mutual",
-      "value": 155,
-      "avatar": null,
-      "url": "https://x.com/noorhaddad"
-    },
-    {
-      "id": "ark_fang",
-      "name": "方舟",
-      "handle": "ark_fang",
-      "group": "mutual",
-      "value": 151,
-      "avatar": null,
-      "url": "https://x.com/ark_fang"
-    },
-    {
-      "id": "emilsr",
-      "name": "Emil Sørensen",
-      "handle": "emilsr",
-      "group": "mentioned",
-      "value": 147,
-      "avatar": null,
-      "url": "https://x.com/emilsr"
-    },
-    {
-      "id": "yelan_dev",
-      "name": "叶澜",
-      "handle": "yelan_dev",
-      "group": "mutual",
-      "value": 143,
-      "avatar": null,
-      "url": "https://x.com/yelan_dev"
-    },
-    {
-      "id": "paologreco",
-      "name": "Paolo Greco",
-      "handle": "paologreco",
-      "group": "followers",
-      "value": 139,
-      "avatar": null,
-      "url": "https://x.com/paologreco"
-    },
-    {
-      "id": "zhengsu",
-      "name": "郑苏",
-      "handle": "zhengsu",
-      "group": "mutual",
-      "value": 135,
-      "avatar": null,
-      "url": "https://x.com/zhengsu"
-    },
-    {
-      "id": "anyapetrov",
-      "name": "Anya Petrov",
-      "handle": "anyapetrov",
-      "group": "mutual",
-      "value": 132,
-      "avatar": null,
-      "url": "https://x.com/anyapetrov"
-    },
-    {
-      "id": "chengye_",
-      "name": "程野",
-      "handle": "chengye_",
-      "group": "mentioned",
-      "value": 128,
-      "avatar": null,
-      "url": "https://x.com/chengye_"
-    },
-    {
-      "id": "lucasmeyer",
-      "name": "Lucas Meyer",
-      "handle": "lucasmeyer",
-      "group": "followers",
-      "value": 125,
-      "avatar": null,
-      "url": "https://x.com/lucasmeyer"
-    },
-    {
-      "id": "bailu_",
-      "name": "白露",
-      "handle": "bailu_",
-      "group": "mutual",
-      "value": 121,
-      "avatar": null,
-      "url": "https://x.com/bailu_"
-    },
-    {
-      "id": "inesduarte",
-      "name": "Ines Duarte",
-      "handle": "inesduarte",
-      "group": "mutual",
-      "value": 118,
-      "avatar": null,
-      "url": "https://x.com/inesduarte"
-    },
-    {
-      "id": "kenjimori",
-      "name": "Kenji Mori",
-      "handle": "kenjimori",
-      "group": "mentioned",
-      "value": 114,
-      "avatar": null,
-      "url": "https://x.com/kenjimori"
-    },
-    {
-      "id": "xiazhi_ui",
-      "name": "夏至",
-      "handle": "xiazhi_ui",
-      "group": "mutual",
-      "value": 111,
-      "avatar": null,
-      "url": "https://x.com/xiazhi_ui"
-    },
-    {
-      "id": "freyalind",
-      "name": "Freya Lind",
-      "handle": "freyalind",
-      "group": "followers",
-      "value": 108,
-      "avatar": null,
-      "url": "https://x.com/freyalind"
-    },
-    {
-      "id": "xiean",
-      "name": "谢岸",
-      "handle": "xiean",
-      "group": "mutual",
-      "value": 105,
-      "avatar": null,
-      "url": "https://x.com/xiean"
-    },
-    {
-      "id": "omarfaruk",
-      "name": "Omar Faruk",
-      "handle": "omarfaruk",
-      "group": "mutual",
-      "value": 101,
-      "avatar": null,
-      "url": "https://x.com/omarfaruk"
-    },
-    {
-      "id": "yinhe_",
-      "name": "尹禾",
-      "handle": "yinhe_",
-      "group": "mentioned",
-      "value": 98,
-      "avatar": null,
-      "url": "https://x.com/yinhe_"
-    },
-    {
-      "id": "tessaroux",
-      "name": "Tessa Roux",
-      "handle": "tessaroux",
-      "group": "followers",
-      "value": 95,
-      "avatar": null,
-      "url": "https://x.com/tessaroux"
-    },
-    {
-      "id": "luyoufang",
-      "name": "陆游方",
-      "handle": "luyoufang",
-      "group": "mutual",
-      "value": 92,
-      "avatar": null,
-      "url": "https://x.com/luyoufang"
-    },
-    {
-      "id": "ilyasok",
-      "name": "Ilya Sokolov",
-      "handle": "ilyasok",
-      "group": "mutual",
-      "value": 89,
-      "avatar": null,
-      "url": "https://x.com/ilyasok"
-    },
-    {
-      "id": "wenyan_",
-      "name": "温言",
-      "handle": "wenyan_",
-      "group": "mentioned",
-      "value": 86,
-      "avatar": null,
-      "url": "https://x.com/wenyan_"
-    },
-    {
-      "id": "mayachen",
-      "name": "Maya Chen",
-      "handle": "mayachen",
-      "group": "followers",
-      "value": 83,
-      "avatar": null,
-      "url": "https://x.com/mayachen"
-    },
-    {
-      "id": "xingye",
-      "name": "邢野",
-      "handle": "xingye",
-      "group": "mutual",
-      "value": 80,
-      "avatar": null,
-      "url": "https://x.com/xingye"
-    },
-    {
-      "id": "brunoalves",
-      "name": "Bruno Alves",
-      "handle": "brunoalves",
-      "group": "mutual",
-      "value": 77,
-      "avatar": null,
-      "url": "https://x.com/brunoalves"
-    },
-    {
-      "id": "jianning",
-      "name": "简宁",
-      "handle": "jianning",
-      "group": "mentioned",
-      "value": 74,
-      "avatar": null,
-      "url": "https://x.com/jianning"
-    },
-    {
-      "id": "sanaq",
-      "name": "Sana Qureshi",
-      "handle": "sanaq",
-      "group": "followers",
-      "value": 71,
-      "avatar": null,
-      "url": "https://x.com/sanaq"
-    },
-    {
-      "id": "peiran",
-      "name": "裴然",
-      "handle": "peiran",
-      "group": "mutual",
-      "value": 68,
-      "avatar": null,
-      "url": "https://x.com/peiran"
-    },
-    {
-      "id": "nicolasroy",
-      "name": "Nicolas Roy",
-      "handle": "nicolasroy",
-      "group": "mutual",
-      "value": 65,
-      "avatar": null,
-      "url": "https://x.com/nicolasroy"
-    },
-    {
-      "id": "cenxi",
-      "name": "岑溪",
-      "handle": "cenxi",
-      "group": "mentioned",
-      "value": 62,
-      "avatar": null,
-      "url": "https://x.com/cenxi"
-    },
-    {
-      "id": "aikosato",
-      "name": "Aiko Sato",
-      "handle": "aikosato",
-      "group": "followers",
-      "value": 59,
-      "avatar": null,
-      "url": "https://x.com/aikosato"
-    },
-    {
-      "id": "helan_",
-      "name": "贺兰",
-      "handle": "helan_",
-      "group": "mutual",
-      "value": 56,
-      "avatar": null,
-      "url": "https://x.com/helan_"
-    },
-    {
-      "id": "vera_ilic",
-      "name": "Vera Ilic",
-      "handle": "vera_ilic",
-      "group": "mutual",
-      "value": 53,
-      "avatar": null,
-      "url": "https://x.com/vera_ilic"
-    }
-  ]
-}
-
-</script>
-<script>
-window.__PEOPLE__ = JSON.parse(document.getElementById('as-data').textContent);
-</script>
 <script>
 (function () {
-  var host = document.getElementById('ball');
-  var ball = host.__sphere || new AvatarSphere(host, {
-    items: window.__PEOPLE__.people,
+  'use strict';
+  var API = 'https://api.fxtwitter.com/2/profile/';
+  var CACHE_KEY = 'orbit:v1:last';
+  var CACHE_TTL = 10 * 60 * 1000;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var form = $('lookup'), input = $('handle'), goBtn = $('go'), statusEl = $('status');
+  var avatarEl = $('avatar'), pnameEl = $('pname'), phandleEl = $('phandle'), numsEl = $('nums');
+  var legendEl = $('legend'), playBtn = $('play'), speedEl = $('speed'), speedOut = $('speedOut');
+  var loading = false;
+  var current = null; // { handle, people, profile }
+
+  var ball = new AvatarSphere('#ball', {
+    items: [],
     sizeMode: 'weight',
     ringMode: 'group',
     sweep: 0.1,
     theme: 'light',
-    groupLabels: { mutual: '互相关注', followers: '我关注', mentioned: '提及我' },
-    chrome: { search: true, dock: true, detail: true, hint: false }
+    emphasis: true,
+    groupLabels: { mutual: '互关', followers: '粉丝', following: '关注' },
+    labels: { interactions: '粉丝', visit: '打开主页', save: '下载图片' },
+    chrome: { search: false, dock: false, detail: true, hint: false }
   });
   window.ball = ball;
 
-  /* 每次数据就绪都刷新计数、榜单、筛选数字（含离线兜底那一次） */
-  ball.host.addEventListener('sphere:ready', function (e) {
-    runCounters(e.detail);
-    fillBoard();
-    syncChips();
-  });
-
-  /* file:// 直接双击打开时 fetch 会被拦；用内置的 8 人样例兜底，别让人看到空球 */
-  ball.host.addEventListener('sphere:error', function () {
-    var el = document.getElementById('fallback-people');
-    if (!el || ball.all.length) return;
-    ball.setItems(JSON.parse(el.textContent));
-    var note = document.querySelector('.mount-note');
-    if (note) note.textContent = '当前是离线兜底数据（8 人）· 数据已内联，可直接分发';
-  });
-
-  /* 数字滚动：easeOutExpo，900ms，跟视觉节奏对齐 */
-  function runCounters(stats) {
-    var map = {
-      count: stats.count,
-      total: stats.total,
-      groups: Object.keys(stats.groups || {}).length
-    };
-    document.querySelectorAll('[data-count]').forEach(function (el) {
-      var to = map[el.dataset.count] || 0;
-      var from = 0, t0 = performance.now(), dur = 900;
-      function tick(now) {
-        var t = Math.min(1, (now - t0) / dur);
-        var e = 1 - Math.pow(2, -10 * t);
-        var v = Math.round(from + (to - from) * e);
-        el.textContent = v.toLocaleString('en-US');
-        if (t < 1) requestAnimationFrame(tick);
-      }
-      requestAnimationFrame(tick);
-    });
+  function fmt(n) {
+    n = Number(n) || 0;
+    return n.toLocaleString('en-US');
+  }
+  function say(text, bad) {
+    statusEl.textContent = text || '';
+    statusEl.className = 'status' + (bad ? ' is-bad' : '');
+  }
+  function cleanHandle(raw) {
+    var s = String(raw || '').trim();
+    s = s.replace(/^@+/, '');
+    s = s.replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, '');
+    s = s.split(/[\/?#]/)[0];
+    return s;
   }
 
-  /* 分组筛选 */
-  document.getElementById('filters').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-group]');
-    if (!b) return;
-    document.querySelectorAll('#filters .chip').forEach(function (c) {
-      c.setAttribute('aria-pressed', String(c === b));
-    });
-    ball.filter(b.dataset.group);
-  });
-
-  /* 筛选按钮按真实分组重建：换了数据、分组名变了也不会错位 */
-  function esc(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-  function renderFilters() {
-    var box = document.getElementById('filters');
-    if (!box) return;
-    var g = ball.stats().groups;
-    var keys = Object.keys(g);
-    var total = keys.reduce(function (s, k) { return s + g[k].count; }, 0);
-    var html = '<button class="chip" type="button" data-group="all" aria-pressed="' +
-      (ball.filterKey === 'all') + '">全部<span>' + total + '</span></button>';
-    keys.forEach(function (k) {
-      var label = (ball.groupLabels && ball.groupLabels[k]) || k;
-      html += '<button class="chip" type="button" data-group="' + esc(k) + '" aria-pressed="' +
-        (ball.filterKey === k) + '">' + esc(label) + '<span>' + g[k].count + '</span></button>';
-    });
-    box.innerHTML = html;
-  }
-  function syncChips() { renderFilters(); }
-  ball.host.addEventListener('sphere:filter', syncChips);
-
-  /* 双击空白复位 */
-  ball.canvas.addEventListener('dblclick', function (e) {
-    if (!ball._pick(e.offsetX, e.offsetY)) ball.reset();
-  });
-
-  /* 榜单：直接读组件的数据，永远和球一致 */
-  function fillBoard() {
-    var top = ball.all.slice().sort(function (a, b) { return b.value - a.value; }).slice(0, 3);
-    var ol = document.getElementById('board');
-    ol.innerHTML = '';
-    top.forEach(function (p, i) {
-      var li = document.createElement('li');
-      var b = document.createElement('b');
-      b.textContent = '0' + (i + 1);
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.innerHTML = '<span></span><small></small>';
-      btn.querySelector('span').textContent = p.name;
-      btn.querySelector('small').textContent = '@' + p.handle;
-      btn.addEventListener('click', function () { ball.focusItem(p.id); });
-      var v = document.createElement('i');
-      v.textContent = p.value.toLocaleString('en-US');
-      li.append(b, btn, v);
-      ol.appendChild(li);
-    });
-  }
-
-  /* 滚动进场 */
-  var io = new IntersectionObserver(function (entries) {
-    entries.forEach(function (en) {
-      if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); }
-    });
-  }, { rootMargin: '-8% 0px -6% 0px' });
-  document.querySelectorAll('[data-reveal]').forEach(function (el) { io.observe(el); });
-
-  /* 复制按钮 */
-  document.querySelectorAll('.copy').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var code = btn.closest('.codecard').querySelector('code').innerText;
-      var done = function () {
-        btn.textContent = '已复制';
-        btn.classList.add('is-done');
-        setTimeout(function () { btn.textContent = '复制'; btn.classList.remove('is-done'); }, 1600);
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(code).then(done, done);
-      } else {
-        var ta = document.createElement('textarea');
-        ta.value = code;
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand('copy'); } catch (err) { /* 忽略 */ }
-        ta.remove();
-        done();
-      }
-    });
-  });
-
-  /* ── 换成你的数据：解析 → 预览 → 下载单文件 ───────────────── */
-  var builder = (function () {
-    var ta = document.getElementById('json');
-    var msg = document.getElementById('msg');
-    var drop = document.getElementById('drop');
-    var file = document.getElementById('file');
-    if (!ta) return null;
-
-    function say(text, bad) {
-      msg.textContent = text;
-      msg.className = 'builder-msg' + (bad ? ' is-bad' : '');
-    }
-
-    /* 一行 CSV：支持双引号包裹与 "" 转义 */
-    function splitRow(line, delim) {
-      var out = [], cur = '', q = false;
-      for (var i = 0; i < line.length; i++) {
-        var ch = line[i];
-        if (q) {
-          if (ch === '"') {
-            if (line[i + 1] === '"') { cur += '"'; i++; } else q = false;
-          } else cur += ch;
-        } else if (ch === '"') q = true;
-        else if (ch === delim) { out.push(cur); cur = ''; }
-        else cur += ch;
-      }
-      out.push(cur);
-      return out.map(function (s) { return s.trim(); });
-    }
-
-    /* CSV / 文本行 → people 数组
-       - 有表头：按 name/handle/value/group/avatar/url（含中文列名）映射
-       - 无表头：第 1 列 name，第 2 列若是数字则当 value，第 3 列 group */
-    function parseRows(text) {
-      var lines = String(text).replace(/^\uFEFF/, '').split(/\r?\n/)
-        .map(function (s) { return s.trim(); })
-        .filter(function (s) { return s && s[0] !== '#'; });
-      if (!lines.length) throw new Error('内容为空');
-      var delim = lines[0].indexOf('\t') > -1 ? '\t' : (lines[0].indexOf('，') > -1 && lines[0].indexOf(',') === -1 ? '，' : ',');
-      var first = splitRow(lines[0], delim);
-      var lower = first.map(function (s) { return s.toLowerCase(); });
-      var alias = {
-        name: ['name', '名字', '姓名', '昵称', 'nickname', 'display_name', 'displayname'],
-        handle: ['handle', '账号', '用户名', 'username', 'screen_name', 'screenname', 'id'],
-        value: ['value', '数值', '互动', '互动数', '互动次数', 'count', 'total', 'weight', 'score', '次数'],
-        group: ['group', '分组', '类别', '类型', 'kind', 'category', 'type'],
-        avatar: ['avatar', '头像', 'avatar_url', 'avatarurl', 'img', 'image', 'picture'],
-        url: ['url', '链接', '主页', 'link', 'href']
-      };
-      var map = {};
-      var hasHeader = false;
-      Object.keys(alias).forEach(function (k) {
-        var idx = -1;
-        lower.some(function (cell, i) { if (alias[k].indexOf(cell) > -1) { idx = i; return true; } return false; });
-        if (idx > -1) { map[k] = idx; hasHeader = true; }
-      });
-      var rows = hasHeader ? lines.slice(1) : lines;
-      if (!rows.length) throw new Error('只有表头，没有数据行');
-      var list = [];
-      rows.forEach(function (line) {
-        var c = splitRow(line, delim);
-        if (!c.length || !c[0]) return;
-        var rec = {};
-        if (hasHeader) {
-          Object.keys(map).forEach(function (k) {
-            var v = c[map[k]];
-            if (v !== undefined && v !== '') rec[k] = v;
-          });
-          if (rec.value !== undefined) rec.value = Number(String(rec.value).replace(/,/g, '')) || 1;
-        } else {
-          rec.name = c[0];
-          if (c[1] !== undefined && c[1] !== '') {
-            if (/^-?\d+(\.\d+)?$/.test(c[1])) rec.value = Number(c[1]);
-            else rec.group = c[1];
-          }
-          if (c[2] !== undefined && c[2] !== '') rec.group = c[2];
-          if (c[3] !== undefined && c[3] !== '') rec.avatar = c[3];
+  function api(url) {
+    return fetch(url, { headers: { Accept: 'application/json' } }).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        try { data = JSON.parse(text); } catch (e) { /* Cloudflare 限流页不是 JSON */ }
+        if (!res.ok || !data || (data.code && data.code >= 400)) {
+          var code = (data && data.code) || res.status || 0;
+          var err = new Error(code === 429 ? 'RATE' : 'HTTP ' + code);
+          err.code = code;
+          throw err;
         }
-        if (rec.name) list.push(rec);
+        return data;
       });
-      if (!list.length) throw new Error('没有解析出任何一条记录');
-      return list;
-    }
+    });
+  }
 
-    /* 统一入口：先按 JSON 试，失败再按 CSV / 文本行解析 */
-    function parsePeople(text) {
-      var src = String(text || '').trim();
-      if (!src) throw new Error('还没有内容');
-      if (src[0] === '[' || src[0] === '{') {
-        var doc = JSON.parse(src);
-        var list = Array.isArray(doc) ? doc : (doc && (doc.people || doc.users || doc.items || doc.data));
-        if (!Array.isArray(list) || !list.length) throw new Error('需要非空数组，或 { people: [...] }');
-        return list;
-      }
-      return parseRows(src);
-    }
+  function friendly(err, handle) {
+    if (err && err.code === 429) return 'fxtwitter 限流了，等几十秒再点「生成」重试';
+    if (err && err.code === 404) return 'fxtwitter 返回 404：账号不存在，或它的资料接口暂时不可用，稍后点「生成」重试';
+    if (err && err.message === 'NO_LISTS') return '名单接口暂时没返回数据（fxtwitter 限流或账号受限），稍后再试';
+    return '拉取失败：' + ((err && err.message) || err);
+  }
 
-    function currentOptions() {
-      return {
-        sizeMode: document.getElementById('opt-size').value,
-        ringMode: document.getElementById('opt-ring').value,
-        sweep: Number(document.getElementById('opt-sweep').value)
-      };
-    }
+  function readCache(handle) {
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var c = JSON.parse(raw);
+      if (!c || c.handle.toLowerCase() !== handle.toLowerCase()) return null;
+      if (Date.now() - c.t > CACHE_TTL) return null;
+      return c.data;
+    } catch (e) { return null; }
+  }
+  function writeCache(handle, data) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ handle: handle, t: Date.now(), data: data })); } catch (e) { /* 忽略 */ }
+  }
 
-    function apply() {
-      var list;
+  function mergePeople(followers, following) {
+    var map = new Map();
+    function add(u, rel) {
+      if (!u || !u.screen_name) return;
+      var key = String(u.screen_name).toLowerCase();
+      var e = map.get(key);
+      if (!e) { e = { u: u, follower: false, following: false }; map.set(key, e); }
+      e[rel] = true;
+    }
+    (followers || []).forEach(function (u) { add(u, 'follower'); });
+    (following || []).forEach(function (u) { add(u, 'following'); });
+    var people = [];
+    map.forEach(function (e) {
+      var u = e.u;
+      people.push({
+        id: u.screen_name,
+        name: u.name || u.screen_name,
+        handle: u.screen_name,
+        avatar: String(u.avatar_url || '').replace('_normal.', '_400x400.') || null,
+        value: Math.max(1, Number(u.followers) || 1),
+        group: e.follower && e.following ? 'mutual' : (e.follower ? 'followers' : 'following'),
+        url: 'https://x.com/' + u.screen_name
+      });
+    });
+    return people;
+  }
+
+  function renderProfile(profile) {
+    if (!profile) {
+      avatarEl.style.backgroundImage = '';
+      pnameEl.textContent = '还没有载入账号';
+      phandleEl.textContent = '输入 handle 后回车，拉取关注与粉丝数据';
+      numsEl.innerHTML = '';
+      return;
+    }
+    var pic = String(profile.avatar_url || '').replace('_normal.', '_400x400.');
+    avatarEl.style.backgroundImage = pic ? 'url("' + pic.replace(/"/g, '%22') + '")' : '';
+    pnameEl.textContent = profile.name || profile.screen_name;
+    phandleEl.textContent = '@' + profile.screen_name;
+    var stats = [
+      ['粉丝', profile.followers],
+      ['关注', profile.following],
+      ['获赞', profile.likes],
+      ['帖子', profile.statuses]
+    ];
+    numsEl.innerHTML = stats.map(function (s) {
+      return '<div class="num"><b>' + fmt(s[1]) + '</b><i>' + s[0] + '</i></div>';
+    }).join('');
+  }
+
+  function renderLegend(people) {
+    var counts = { mutual: 0, followers: 0, following: 0 };
+    people.forEach(function (p) { counts[p.group] = (counts[p.group] || 0) + 1; });
+    var defs = [
+      ['mutual', '互关'],
+      ['followers', '粉丝'],
+      ['following', '关注']
+    ];
+    legendEl.innerHTML = '';
+    if (!people.length) return;
+    defs.forEach(function (d) {
+      if (!counts[d[0]]) return;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lg';
+      b.dataset.group = d[0];
+      b.setAttribute('aria-pressed', String(ball.filterKey === d[0]));
+      var dot = document.createElement('i');
+      dot.style.background = ball.groupColor.get(d[0]) || '#999';
+      b.appendChild(dot);
+      b.appendChild(document.createTextNode(d[1] + ' '));
+      var cnt = document.createElement('b');
+      cnt.textContent = counts[d[0]];
+      b.appendChild(cnt);
+      b.addEventListener('click', function () {
+        ball.filter(ball.filterKey === d[0] ? 'all' : d[0]);
+        renderLegend(people);
+      });
+      legendEl.appendChild(b);
+    });
+  }
+
+  function applyData(handle, data) {
+    var profile = data.profile;
+    var people = mergePeople(data.followers, data.following);
+    if (!people.length) {
+      var e = new Error('NO_LISTS');
+      throw e;
+    }
+    current = { handle: handle, people: people, profile: profile };
+    renderProfile(profile);
+    ball.filterKey = 'all';
+    ball.setItems(people);
+    ball.reset(true);
+    renderLegend(people);
+    document.title = '@' + handle + ' 的互动星球';
+    try { history.replaceState(null, '', '?u=' + encodeURIComponent(handle)); } catch (err) { /* 忽略 */ }
+  }
+
+  function load(raw) {
+    var handle = cleanHandle(raw);
+    if (!/^[A-Za-z0-9_]{1,32}$/.test(handle)) {
+      say('handle 只能包含字母、数字、下划线', true);
+      return;
+    }
+    if (loading) return;
+    input.value = handle;
+    loading = true;
+    goBtn.disabled = true;
+    say('正在拉取 @' + handle + ' 的关注与粉丝…');
+
+    var cached = readCache(handle);
+    if (cached) {
       try {
-        list = parsePeople(ta.value);
-      } catch (err) {
-        say('解析失败：' + err.message, true);
-        return false;
-      }
-      var o = currentOptions();
-      ball.opts.sizeMode = o.sizeMode;
-      ball.opts.ringMode = o.ringMode;
-      ball.opts.sweep = o.sweep;
-      ball.filterKey = 'all';
-      ball.setItems(list);
-      ball.filter('all');
-      renderFilters();
-      say('已载入 ' + list.length + ' 人 · 可点"下载单文件 HTML"保存', false);
-      var stage = document.querySelector('.stage');
-      if (stage && stage.scrollIntoView) {
-        stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-      return true;
-    }
-
-    /* 克隆当前页 → 替换内联数据 → 改初始参数 → 序列化成完整 HTML */
-    function buildStandalone(list, o) {
-      var clone = document.documentElement.cloneNode(true);
-      var data = clone.querySelector('#as-data');
-      if (!data) return null;
-      data.textContent = JSON.stringify({ people: list });
-      var host = clone.querySelector('#ball');
-      if (host) {
-        host.innerHTML = '';
-        host.classList.remove('is-ready', 'is-focused');
-      }
-      clone.querySelectorAll('.is-in').forEach(function (n) { n.classList.remove('is-in'); });
-      var m = clone.querySelector('#msg');
-      if (m) {
-        m.textContent = '还没有载入自定义数据。';
-        m.className = 'builder-msg';
-      }
-      // 只改初始化脚本里的参数，别碰页面里展示的代码示例
-      var scripts = clone.querySelectorAll('script');
-      for (var i = scripts.length - 1; i >= 0; i--) {
-        var txt = scripts[i].textContent || '';
-        if (txt.indexOf('new AvatarSphere') === -1) continue;
-        scripts[i].textContent = txt
-          .replace(/sizeMode: '[a-z]+'/, "sizeMode: '" + o.sizeMode + "'")
-          .replace(/ringMode: '[a-z]+'/, "ringMode: '" + o.ringMode + "'")
-          .replace(/sweep: [0-9.]+/, 'sweep: ' + o.sweep);
-        break;
-      }
-      return '<!doctype html>\n' + clone.outerHTML;
-    }
-
-    function download() {
-      var list;
-      try {
-        list = parsePeople(ta.value);
-      } catch (err) {
-        say('先粘贴或拖入合法的 JSON，再下载。', true);
+        applyData(handle, cached);
+        say('已从本地缓存载入 @' + handle + '（10 分钟内不重复请求）');
+        loading = false; goBtn.disabled = false;
         return;
-      }
-      var html = buildStandalone(list, currentOptions());
-      if (!html) {
-        say('当前是多文件版（demo.html），下载单文件请打开 orbit-standalone.html', true);
-        return;
-      }
-      var blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'my-sphere.html';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-      say('已生成 my-sphere.html（' + Math.round(blob.size / 1024) + ' KB，内嵌 ' + list.length + ' 人）', false);
+      } catch (e) { /* 缓存坏了就走网络 */ }
     }
 
-    function readFile(f) {
-      if (!f) return;
-      var reader = new FileReader();
-      reader.onload = function () {
-        ta.value = String(reader.result || '');
-        apply();
-      };
-      reader.onerror = function () { say('文件读取失败', true); };
-      reader.readAsText(f);
-    }
+    var base = API + encodeURIComponent(handle);
+    Promise.allSettled([
+      api(base),
+      api(base + '/followers?count=100'),
+      api(base + '/following?count=100')
+    ]).then(function (r) {
+      var prof = r[0], fol = r[1], fing = r[2];
+      var followers = fol.status === 'fulfilled' ? (fol.value.results || []) : null;
+      var following = fing.status === 'fulfilled' ? (fing.value.results || []) : null;
+      // profile 挂了但名单还在：降级用 handle 当资料，球照样能转
+      var profile = prof.status === 'fulfilled'
+        ? (prof.value.user || prof.value)
+        : { name: handle, screen_name: handle, avatar_url: null };
+      var data = { profile: profile, followers: followers, following: following };
+      if (!mergePeople(followers, following).length) {
+        throw prof.status !== 'fulfilled' ? prof.reason : new Error('NO_LISTS');
+      }
+      applyData(handle, data);
+      writeCache(handle, data);
+      var partial = prof.status !== 'fulfilled' || followers === null || following === null;
+      say(partial
+        ? '部分数据没拉到（fxtwitter 限流或上游 404），已展示拿到的部分，稍后重试可补全'
+        : '已载入 @' + handle + '：' + current.people.length + ' 人 · 点击头像看详情', partial);
+    }).catch(function (err) {
+      say(friendly(err, handle), true);
+    }).then(function () {
+      loading = false;
+      goBtn.disabled = false;
+    });
+  }
 
-    file.addEventListener('change', function () { readFile(file.files[0]); });
-    ['dragenter', 'dragover'].forEach(function (t) {
-      drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('is-over'); });
-    });
-    ['dragleave', 'drop'].forEach(function (t) {
-      drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('is-over'); });
-    });
-    drop.addEventListener('drop', function (e) {
-      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      readFile(f);
-    });
-    document.getElementById('apply').addEventListener('click', apply);
-    document.getElementById('download').addEventListener('click', download);
+  /* ── 控件 ── */
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    load(input.value);
+  });
 
-    return { parsePeople: parsePeople, apply: apply, buildStandalone: buildStandalone, download: download };
-  })();
-  window.sphereBuilder = builder;
+  playBtn.addEventListener('click', function () {
+    ball.play();
+  });
+  ball.host.addEventListener('sphere:play', function (e) {
+    var running = e.detail && e.detail.running;
+    playBtn.textContent = running ? '暂停' : '继续';
+    playBtn.setAttribute('aria-pressed', String(!running));
+  });
+
+  function applySpeed() {
+    var v = Number(speedEl.value) || 0;
+    ball.opts.sweep = 0.1 * v;
+    speedOut.textContent = v.toFixed(1) + '×';
+  }
+  speedEl.addEventListener('input', applySpeed);
+  applySpeed();
+
+  $('zoomIn').addEventListener('click', function () { ball.setZoom(ball.zoom * 1.24); });
+  $('zoomOut').addEventListener('click', function () { ball.setZoom(ball.zoom / 1.24); });
+  $('reset').addEventListener('click', function () { ball.reset(); });
+  $('download').addEventListener('click', function () {
+    var name = (current && current.handle ? current.handle : 'sphere') + '-orbit.png';
+    var url = ball.exportPNG({ filename: name, returnDataUrl: true });
+    if (!url) return;
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+
+  window.orbit = { load: load, ball: ball, get current() { return current; } };
+
+  /* 首次进入：URL 带 ?u= 就用它，否则默认 LogicalMatrix */
+  var q = new URLSearchParams(location.search).get('u');
+  input.value = q || 'LogicalMatrix';
+  load(input.value);
 })();
 </script>
 </body>

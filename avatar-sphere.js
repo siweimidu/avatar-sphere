@@ -1102,6 +1102,7 @@
       this.freeze = 0;
       if (this.run) this.clear();
       this._syncChrome();
+      this.host.dispatchEvent(new CustomEvent('sphere:play', { detail: { running: this.run } }));
       this.dirty = true;
       return this;
     }

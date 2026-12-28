@@ -51,6 +51,7 @@
   font-family: var(--as-font-sans);
   -webkit-tap-highlight-color: transparent;
 }
+.as-root [hidden] { display: none !important; }
 
 .as-root[data-theme="dark"] {
   --as-paper: #262624;
