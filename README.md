@@ -21,6 +21,14 @@
 
 > 注意：`demo.html` 依赖同目录的 `avatar-sphere.css` / `avatar-sphere.js` / `site.css` / `assets/`，单独拷走一个 HTML 会只剩骨架。要单文件分发就用 `orbit-standalone.html`。
 
+### 换成你的数据（单文件页自带，第 05 节）
+
+打开 `orbit-standalone.html`（或线上地址）滚到「换成你的数据」：
+
+1. 把 JSON **拖进虚线框**或粘贴进文本框（最少只要 `[{"name":"张三","value":120}]`）；
+2. 选尺寸 / 描边 / 转速，点「应用到球体」——筛选项会按你的 `group` 自动重建；
+3. 点「下载单文件 HTML」，得到 `my-sphere.html`（内嵌你的数据与所选参数，零外部请求，可直接部署）。
+
 ---
 
 ## 1. 三十秒挂到你自己的网站
