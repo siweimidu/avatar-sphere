@@ -1647,10 +1647,10 @@ tbody tr:hover td {
     <div class="builder">
       <div class="builder-col">
         <label class="drop" id="drop" for="file">
-          <input id="file" type="file" accept=".json,application/json" hidden>
+          <input id="file" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3"/></svg>
-          <b>拖入 JSON 文件，或点击选择</b>
-          <small>数组，或 { people / users / items / data: [...] }；字段别名自动适配</small>
+          <b>拖入 JSON / CSV / 文本文件，或点击选择</b>
+          <small>JSON 数组或 { people: [...] }；CSV 认 name/value/group 表头；纯文本一行一个"名字,数值,分组"</small>
         </label>
 
         <textarea id="json" spellcheck="false" placeholder='[{"name":"张三","handle":"zhangsan","value":120,"group":"朋友"}]'></textarea>
@@ -1685,7 +1685,7 @@ tbody tr:hover td {
   { "name": "李四", "value": 86,  "group": "同事",
     "avatar": "https://…/li.jpg" }
 ]</pre>
-        <p>不写 <code>avatar</code> 会按名字生成淡彩纸片头像；<code>value</code> 决定大小与排序；<code>group</code> 决定彩环颜色与筛选项。</p>
+        <p>不写 <code>avatar</code> 会按名字生成淡彩纸片头像；<code>value</code> 决定大小与排序；<code>group</code> 决定彩环颜色与筛选项。也吃 CSV：带 <code>name,value,group</code> 表头，或每行 <code>名字,数值,分组</code>。</p>
       </div>
     </div>
   </section>
@@ -3875,11 +3875,88 @@ window.__PEOPLE__ = JSON.parse(document.getElementById('as-data').textContent);
       msg.className = 'builder-msg' + (bad ? ' is-bad' : '');
     }
 
-    function parsePeople(text) {
-      var doc = JSON.parse(text);
-      var list = Array.isArray(doc) ? doc : (doc && (doc.people || doc.users || doc.items || doc.data));
-      if (!Array.isArray(list) || !list.length) throw new Error('需要非空数组，或 { people: [...] }');
+    /* 一行 CSV：支持双引号包裹与 "" 转义 */
+    function splitRow(line, delim) {
+      var out = [], cur = '', q = false;
+      for (var i = 0; i < line.length; i++) {
+        var ch = line[i];
+        if (q) {
+          if (ch === '"') {
+            if (line[i + 1] === '"') { cur += '"'; i++; } else q = false;
+          } else cur += ch;
+        } else if (ch === '"') q = true;
+        else if (ch === delim) { out.push(cur); cur = ''; }
+        else cur += ch;
+      }
+      out.push(cur);
+      return out.map(function (s) { return s.trim(); });
+    }
+
+    /* CSV / 文本行 → people 数组
+       - 有表头：按 name/handle/value/group/avatar/url（含中文列名）映射
+       - 无表头：第 1 列 name，第 2 列若是数字则当 value，第 3 列 group */
+    function parseRows(text) {
+      var lines = String(text).replace(/^\uFEFF/, '').split(/\r?\n/)
+        .map(function (s) { return s.trim(); })
+        .filter(function (s) { return s && s[0] !== '#'; });
+      if (!lines.length) throw new Error('内容为空');
+      var delim = lines[0].indexOf('\t') > -1 ? '\t' : (lines[0].indexOf('，') > -1 && lines[0].indexOf(',') === -1 ? '，' : ',');
+      var first = splitRow(lines[0], delim);
+      var lower = first.map(function (s) { return s.toLowerCase(); });
+      var alias = {
+        name: ['name', '名字', '姓名', '昵称', 'nickname', 'display_name', 'displayname'],
+        handle: ['handle', '账号', '用户名', 'username', 'screen_name', 'screenname', 'id'],
+        value: ['value', '数值', '互动', '互动数', '互动次数', 'count', 'total', 'weight', 'score', '次数'],
+        group: ['group', '分组', '类别', '类型', 'kind', 'category', 'type'],
+        avatar: ['avatar', '头像', 'avatar_url', 'avatarurl', 'img', 'image', 'picture'],
+        url: ['url', '链接', '主页', 'link', 'href']
+      };
+      var map = {};
+      var hasHeader = false;
+      Object.keys(alias).forEach(function (k) {
+        var idx = -1;
+        lower.some(function (cell, i) { if (alias[k].indexOf(cell) > -1) { idx = i; return true; } return false; });
+        if (idx > -1) { map[k] = idx; hasHeader = true; }
+      });
+      var rows = hasHeader ? lines.slice(1) : lines;
+      if (!rows.length) throw new Error('只有表头，没有数据行');
+      var list = [];
+      rows.forEach(function (line) {
+        var c = splitRow(line, delim);
+        if (!c.length || !c[0]) return;
+        var rec = {};
+        if (hasHeader) {
+          Object.keys(map).forEach(function (k) {
+            var v = c[map[k]];
+            if (v !== undefined && v !== '') rec[k] = v;
+          });
+          if (rec.value !== undefined) rec.value = Number(String(rec.value).replace(/,/g, '')) || 1;
+        } else {
+          rec.name = c[0];
+          if (c[1] !== undefined && c[1] !== '') {
+            if (/^-?\d+(\.\d+)?$/.test(c[1])) rec.value = Number(c[1]);
+            else rec.group = c[1];
+          }
+          if (c[2] !== undefined && c[2] !== '') rec.group = c[2];
+          if (c[3] !== undefined && c[3] !== '') rec.avatar = c[3];
+        }
+        if (rec.name) list.push(rec);
+      });
+      if (!list.length) throw new Error('没有解析出任何一条记录');
       return list;
+    }
+
+    /* 统一入口：先按 JSON 试，失败再按 CSV / 文本行解析 */
+    function parsePeople(text) {
+      var src = String(text || '').trim();
+      if (!src) throw new Error('还没有内容');
+      if (src[0] === '[' || src[0] === '{') {
+        var doc = JSON.parse(src);
+        var list = Array.isArray(doc) ? doc : (doc && (doc.people || doc.users || doc.items || doc.data));
+        if (!Array.isArray(list) || !list.length) throw new Error('需要非空数组，或 { people: [...] }');
+        return list;
+      }
+      return parseRows(src);
     }
 
     function currentOptions() {
@@ -3895,7 +3972,7 @@ window.__PEOPLE__ = JSON.parse(document.getElementById('as-data').textContent);
       try {
         list = parsePeople(ta.value);
       } catch (err) {
-        say('JSON 解析失败：' + err.message, true);
+        say('解析失败：' + err.message, true);
         return false;
       }
       var o = currentOptions();
