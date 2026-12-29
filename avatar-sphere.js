@@ -13,6 +13,16 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const fmt = n => (n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n));
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function hexToRgb01(str) {
+    if (!str) return null;
+    let t = String(str).trim();
+    if (t[0] !== '#') return null;
+    if (t.length === 4) t = '#' + t[1] + t[1] + t[2] + t[2] + t[3] + t[3];
+    if (t.length < 7) return null;
+    const n = parseInt(t.slice(1, 7), 16);
+    if (isNaN(n)) return null;
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  }
 
   /* ───────────────────────── 四元数 ───────────────────────── */
   const qAxis = (x, y, z, a) => {
@@ -874,6 +884,278 @@
       ctx.drawImage(this._ball.canvas, this.cx - size / 2, this.cy - size / 2, size, size);
     }
 
+    /* ═══ 真·三维球面：WebGL 网格贴图 ═══
+       每个头像是贴在球面上的曲面贴片（切平面 UV → 球面方向），带透视、球面光照与深度遮挡；
+       WebGL 不可用或贴图跨域失败时，_render 会自动回退到 Canvas 2D 路径。 */
+    _ensureGL() {
+      if (this._gl) return !this._glLost;
+      if (this._glFail) return false;
+      try {
+        const cv = document.createElement('canvas');
+        const opt = { alpha: true, antialias: true, depth: true, premultipliedAlpha: true, preserveDrawingBuffer: true };
+        const gl = cv.getContext('webgl', opt) || cv.getContext('experimental-webgl', opt);
+        if (!gl) { this._glFail = true; return false; }
+        const vs = [
+          'attribute vec3 aPos;',
+          'attribute vec3 aNormal;',
+          'attribute vec2 aUV;',
+          'uniform mat3 uRot;',
+          'uniform vec2 uSize;',
+          'uniform vec2 uCenter;',
+          'uniform float uRadius;',
+          'uniform float uPersp;',
+          'varying vec3 vN;',
+          'varying vec2 vUV;',
+          'void main() {',
+          '  vec3 v = uRot * aPos;',
+          '  float pf = (uPersp - 1.0) / (uPersp - v.z);',
+          '  vec2 scr = uCenter + vec2(v.x, -v.y) * uRadius * pf;',
+          '  gl_Position = vec4(scr.x / uSize.x * 2.0 - 1.0, 1.0 - scr.y / uSize.y * 2.0, -v.z * 0.9, 1.0);',
+          '  vN = uRot * aNormal;',
+          '  vUV = aUV;',
+          '}'
+        ].join('\n');
+        const fs = [
+          'precision mediump float;',
+          'uniform sampler2D uTex;',
+          'uniform float uMode;',
+          'uniform vec3 uHi;',
+          'uniform vec3 uMid;',
+          'uniform vec3 uLo;',
+          'uniform vec3 uRim;',
+          'uniform vec3 uLight;',
+          'varying vec3 vN;',
+          'varying vec2 vUV;',
+          'void main() {',
+          '  vec3 N = normalize(vN);',
+          '  float nl = dot(N, uLight);',
+          '  float diff = clamp(nl * 0.5 + 0.5, 0.0, 1.0);',
+          '  if (uMode < 0.5) {',
+          '    vec3 col = mix(uLo, uMid, smoothstep(0.0, 0.55, diff));',
+          '    col = mix(col, uHi, smoothstep(0.5, 1.0, diff));',
+          '    float rim = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.6);',
+          '    col = mix(col, uRim, rim * 0.62);',
+          '    vec3 H = normalize(uLight + vec3(0.0, 0.0, 1.0));',
+          '    float sp = pow(max(dot(N, H), 0.0), 30.0);',
+          '    col += vec3(0.16, 0.13, 0.09) * sp;',
+          '    gl_FragColor = vec4(col, 1.0);',
+          '  } else {',
+          '    vec4 tex = texture2D(uTex, vUV);',
+          '    if (tex.a < 0.01) discard;',
+          '    float lit = mix(0.58, 1.05, smoothstep(0.08, 0.95, diff));',
+          '    float facing = clamp(N.z, 0.0, 1.0);',
+          '    lit *= mix(0.60, 1.0, pow(facing, 0.55));',
+          '    gl_FragColor = vec4(tex.rgb * lit, tex.a);',
+          '  }',
+          '}'
+        ].join('\n');
+        const compile = (type, src) => {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh) || 'shader');
+          return sh;
+        };
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, vs));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs));
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link');
+        gl.useProgram(prog);
+        const loc = { pos: gl.getAttribLocation(prog, 'aPos'), nor: gl.getAttribLocation(prog, 'aNormal'), uv: gl.getAttribLocation(prog, 'aUV') };
+        const uni = {};
+        ['uRot', 'uSize', 'uCenter', 'uRadius', 'uPersp', 'uTex', 'uMode', 'uHi', 'uMid', 'uLo', 'uRim', 'uLight'].forEach(n => { uni[n] = gl.getUniformLocation(prog, n); });
+        this._gl = gl; this._glProg = prog; this._glLoc = loc; this._glUni = uni; this._glCanvas = cv;
+        this._glTexMap = new WeakMap(); this._glLost = false;
+
+        // 球体经纬网格
+        const RINGS = 26, SEGS = 48;
+        const vb = [], ib = [];
+        for (let i = 0; i <= RINGS; i++) {
+          const th = Math.PI * i / RINGS, st = Math.sin(th), ct = Math.cos(th);
+          for (let j = 0; j <= SEGS; j++) {
+            const ph = TAU * j / SEGS;
+            const x = st * Math.cos(ph), y = ct, z = st * Math.sin(ph);
+            vb.push(x, y, z, x, y, z, 0, 0);
+          }
+        }
+        for (let i = 0; i < RINGS; i++) for (let j = 0; j < SEGS; j++) {
+          const a = i * (SEGS + 1) + j, b2 = a + SEGS + 1;
+          ib.push(a, b2, a + 1, a + 1, b2, b2 + 1);
+        }
+        this._glBodyI = new Uint16Array(ib);
+        this._glBodyBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, this._glBodyBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vb), gl.STATIC_DRAW);
+        this._glBodyIdx = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._glBodyIdx);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this._glBodyI, gl.STATIC_DRAW);
+
+        // 头像贴片：G×G 四边形网格，顶点数据每帧更新
+        const G = 10;
+        this._glG = G;
+        this._glPatchVerts = (G + 1) * (G + 1);
+        const pidx = [];
+        for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) {
+          const a = i * (G + 1) + j, b2 = a + G + 1;
+          pidx.push(a, b2, a + 1, a + 1, b2, b2 + 1);
+        }
+        this._glPatchIdx = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._glPatchIdx);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(pidx), gl.STATIC_DRAW);
+        this._glDyn = gl.createBuffer();
+
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this._glLost = true; this.dirty = true; }, false);
+        cv.addEventListener('webglcontextrestored', () => { this._gl = null; this._glFail = false; this._glLost = false; this.dirty = true; }, false);
+        return true;
+      } catch (err) {
+        this._gl = null; this._glFail = true; return false;
+      }
+    }
+
+    _glTexFor(sprite) {
+      if (!sprite) return null;
+      const gl = this._gl;
+      try {
+        let tex = this._glTexMap.get(sprite);
+        if (tex) return tex;
+        tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sprite);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        this._glTexMap.set(sprite, tex);
+        return tex;
+      } catch (e) { return null; }
+    }
+
+    _glDropSprite(sprite) {
+      try {
+        if (this._gl && sprite && this._glTexMap) {
+          const t = this._glTexMap.get(sprite);
+          if (t) { this._gl.deleteTexture(t); this._glTexMap.delete(sprite); }
+        }
+      } catch (e) { /* 忽略 */ }
+    }
+
+    _drawGLSphere(r, q, base, peak, D) {
+      const gl = this._gl, cv = this._glCanvas;
+      if (!gl || gl.isContextLost()) return false;
+      const dpr = this.dpr || 1;
+      const W = this.W, H = this.H;
+      const bw = Math.max(2, Math.round(W * dpr)), bh = Math.max(2, Math.round(H * dpr));
+      if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+      gl.viewport(0, 0, bw, bh);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clearDepth(1);
+      gl.depthMask(true);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.CULL_FACE);
+      gl.useProgram(this._glProg);
+      const loc = this._glLoc, uni = this._glUni;
+      const x = q[0], y = q[1], z = q[2], w = q[3];
+      const m00 = 1 - 2 * (y * y + z * z), m01 = 2 * (x * y - z * w), m02 = 2 * (x * z + y * w);
+      const m10 = 2 * (x * y + z * w), m11 = 1 - 2 * (x * x + z * z), m12 = 2 * (y * z - x * w);
+      const m20 = 2 * (x * z - y * w), m21 = 2 * (y * z + x * w), m22 = 1 - 2 * (x * x + y * y);
+      gl.uniformMatrix3fv(uni.uRot, false, new Float32Array([m00, m10, m20, m01, m11, m21, m02, m12, m22]));
+      gl.uniform2f(uni.uSize, bw, bh);
+      gl.uniform2f(uni.uCenter, this.cx * dpr, this.cy * dpr);
+      gl.uniform1f(uni.uRadius, r * dpr);
+      gl.uniform1f(uni.uPersp, D);
+      gl.uniform3f(uni.uLight, -0.42, 0.62, 0.66);
+      const th = this.theme;
+      const rgb = (s, d) => hexToRgb01(s) || d;
+      gl.uniform3fv(uni.uHi, rgb(th.ballHi, [0.99, 0.98, 0.95]));
+      gl.uniform3fv(uni.uMid, rgb(th.ballMid, [0.93, 0.90, 0.84]));
+      gl.uniform3fv(uni.uLo, rgb(th.ballLo, [0.83, 0.79, 0.71]));
+      gl.uniform3fv(uni.uRim, rgb(th.ballRim, [0.75, 0.71, 0.62]));
+      gl.uniform1i(uni.uTex, 0);
+      gl.activeTexture(gl.TEXTURE0);
+      const bindAttr = (buf, off) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.enableVertexAttribArray(loc.pos); gl.vertexAttribPointer(loc.pos, 3, gl.FLOAT, false, 32, off + 0);
+        gl.enableVertexAttribArray(loc.nor); gl.vertexAttribPointer(loc.nor, 3, gl.FLOAT, false, 32, off + 12);
+        gl.enableVertexAttribArray(loc.uv); gl.vertexAttribPointer(loc.uv, 2, gl.FLOAT, false, 32, off + 24);
+      };
+      // 本体
+      gl.uniform1f(uni.uMode, 0);
+      bindAttr(this._glBodyBuf, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._glBodyIdx);
+      gl.drawElements(gl.TRIANGLES, this._glBodyI.length, gl.UNSIGNED_SHORT, 0);
+
+      // 头像曲面贴片
+      const G = this._glG, V = this._glPatchVerts, per = V * 8;
+      const items = [];
+      const textures = [];
+      for (const p of this.view) {
+        if (!p.sprite || !p.xyz) continue;
+        const tex = this._glTexFor(p.sprite[0]);
+        if (!tex) return false;
+        items.push(p);
+        textures.push(tex);
+      }
+      const buf = new Float32Array(Math.max(1, items.length) * per);
+      for (let pi = 0; pi < items.length; pi++) {
+        const p = items[pi];
+        const f = (this.opts.sizeMode === 'weight' && peak > 1) ? 0.80 + 0.34 * Math.sqrt((p.value - 1) / (peak - 1)) : 1;
+        const sPx = r * base * f * this._introScale(p);
+        let u = p.xyz;
+        const ul = Math.hypot(u[0], u[1], u[2]) || 1;
+        u = [u[0] / ul, u[1] / ul, u[2] / ul];
+        const helper = Math.abs(u[1]) < 0.92 ? [0, 1, 0] : [1, 0, 0];
+        let e1 = [helper[1] * u[2] - helper[2] * u[1], helper[2] * u[0] - helper[0] * u[2], helper[0] * u[1] - helper[1] * u[0]];
+        const el = Math.hypot(e1[0], e1[1], e1[2]) || 1;
+        e1 = [e1[0] / el, e1[1] / el, e1[2] / el];
+        const e2 = [u[1] * e1[2] - u[2] * e1[1], u[2] * e1[0] - u[0] * e1[2], u[0] * e1[1] - u[1] * e1[0]];
+        const alpha = Math.atan(Math.max(0.00005, sPx / r));
+        const tanA = Math.tan(alpha);
+        let k = pi * per;
+        for (let i = 0; i <= G; i++) {
+          const t = i / G * 2 - 1;
+          const tt = tanA * t;
+          for (let j = 0; j <= G; j++) {
+            const sv = j / G * 2 - 1;
+            const ss = tanA * sv;
+            let dx = u[0] + ss * e1[0] + tt * e2[0];
+            let dy = u[1] + ss * e1[1] + tt * e2[1];
+            let dz = u[2] + ss * e1[2] + tt * e2[2];
+            const dl = Math.hypot(dx, dy, dz) || 1;
+            dx /= dl; dy /= dl; dz /= dl;
+            buf[k++] = dx * 1.006; buf[k++] = dy * 1.006; buf[k++] = dz * 1.006;
+            buf[k++] = dx; buf[k++] = dy; buf[k++] = dz;
+            buf[k++] = sv * 0.5 + 0.5; buf[k++] = t * 0.5 + 0.5;
+          }
+        }
+      }
+      if (items.length) {
+        gl.uniform1f(uni.uMode, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this._glDyn);
+        gl.bufferData(gl.ARRAY_BUFFER, buf, gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this._glDyn);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._glPatchIdx);
+        for (let pi = 0; pi < items.length; pi++) {
+          const off = pi * per * 4;
+          gl.enableVertexAttribArray(loc.pos); gl.vertexAttribPointer(loc.pos, 3, gl.FLOAT, false, 32, off);
+          gl.enableVertexAttribArray(loc.nor); gl.vertexAttribPointer(loc.nor, 3, gl.FLOAT, false, 32, off + 12);
+          gl.enableVertexAttribArray(loc.uv); gl.vertexAttribPointer(loc.uv, 2, gl.FLOAT, false, 32, off + 24);
+          gl.bindTexture(gl.TEXTURE_2D, textures[pi]);
+          gl.drawElements(gl.TRIANGLES, G * G * 6, gl.UNSIGNED_SHORT, 0);
+        }
+      }
+      gl.flush();
+      // 贴回 2D 主画布（this.ctx 已带 dpr 变换，这里用 CSS 尺寸）
+      this.ctx.drawImage(cv, 0, 0, W, H);
+      return true;
+    }
+
     /* ── 渲染 ── */
     _render() {
       const c = this.ctx;
@@ -883,68 +1165,86 @@
       const q = this.orientation;
       const b = r * 1.42 + 60;
       c.clearRect(this.cx - b, this.cy - b, b * 2, b * 2);
-
-      // 轨道环：随速度轻微形变，静止时也有呼吸
       this._drawOrbits(c, r);
 
       const n = this.view.length;
-      const base = Math.min(n < 3 ? 0.40 : 0.34, 1.34 / Math.sqrt(Math.max(1, n)));
+      const base = Math.min(n < 3 ? 0.40 : 0.34, 1.34 / Math.sqrt(Math.max(4, n)));
       const peak = this.view.reduce((m, p) => Math.max(m, p.value), 1);
-      const front = [];
-      for (const p of this.view) {
-        if (!p.sprite) continue;
-        const v = qRot(p.xyz, q);
-        const z = v[2];
-        if (z < 0.018) continue;
-        const px = this.cx + r * v[0];
-        const py = this.cy - r * v[1];
-        const f = this.opts.sizeMode === 'weight' && peak > 1
-          ? 0.80 + 0.34 * Math.sqrt((p.value - 1) / (peak - 1))
-          : 1;
-        let radius = r * base * f * this._introScale(p);
-        if (radius < 0.4) continue;
-        const scale = Math.max(0.01, Math.min(1, (1 - Math.hypot(v[0], v[1])) / base + 0.05));
-        const squash = Math.min(z, scale);
-        // 极端压扁的球缘头像（切平面几乎侧对视线）渐隐，否则会变成一条细白线
-        const edge = clamp((scale - 0.08) / 0.30, 0, 1);
-        const den = 1 - z * z || 1;
-        front.push({
-          p, px, py, z, radius,
-          edge,
-          dx: 1 - (1 - squash) * v[0] * v[0] / den,
-          dy: 1 - (1 - squash) * v[1] * v[1] / den,
-          sh: (1 - squash) * v[0] * v[1] / den,
-        });
-      }
-      front.sort((a, b) => a.z - b.z);
+      const sizeF = p => (this.opts.sizeMode === 'weight' && peak > 1 ? 0.80 + 0.34 * Math.sqrt((p.value - 1) / (peak - 1)) : 1);
+      const D = 3.6;
 
-      let enlarged = null;
-      for (const o of front) {
-        const { p, px, py, z, radius: s, dx, dy, sh, edge } = o;
-        if (this.hot === p || this.selected === p) enlarged = o;
-        c.save();
-        c.translate(px, py);
-        c.transform(dx, sh, sh, dy, 0, 0);
-        c.globalAlpha =
-          clamp(this.theme.far + (1 - this.theme.far) * Math.pow(z, 0.85) * 1.06, 0, 1) * edge;
-        const ring = this._ringColor(p, peak);
-        if (ring) {
-          c.beginPath();
-          c.arc(0, 0, s * 1.02, 0, TAU);
-          c.strokeStyle = ring;
-          c.lineWidth = Math.max(0.9, s * 0.062);
-          c.stroke();
+      // 优先走 WebGL 真三维球面；不可用（无 WebGL / 画布被跨域污染）则回退 Canvas 2D
+      let glOk = false;
+      if (this._ensureGL()) {
+        try { glOk = this._drawGLSphere(r, q, base, peak, D); } catch (err) { glOk = false; }
+      }
+
+      const painted = [];
+      if (glOk) {
+        for (const p of this.view) {
+          if (!p.sprite) continue;
+          const v = qRot(p.xyz, q);
+          const z = v[2];
+          if (z <= 1 / D + 0.002) continue;
+          const pf = (D - 1) / (D - z);
+          painted.push({
+            p, px: this.cx + r * v[0] * pf, py: this.cy - r * v[1] * pf, z,
+            radius: r * base * sizeF(p) * this._introScale(p) * pf,
+            edge: 1, dx: 1, dy: 1, sh: 0
+          });
         }
-        const px2 = s * this.dpr * 2;
-        const mip = !px2 || px2 > 102 ? 0 : px2 > 55 ? 1 : px2 > 31 ? 2 : 3;
-        c.drawImage(p.sprite[mip], -s, -s, 2 * s, 2 * s);
-        c.restore();
+        painted.sort((a, b) => a.z - b.z);
+        this.painted = painted;
+        this._drawSphereLabels(c, painted);
+      } else {
+        for (const p of this.view) {
+          if (!p.sprite) continue;
+          const v = qRot(p.xyz, q);
+          const z = v[2];
+          if (z < 0.018) continue;
+          const px = this.cx + r * v[0];
+          const py = this.cy - r * v[1];
+          let radius = r * base * sizeF(p) * this._introScale(p);
+          if (radius < 0.4) continue;
+          const scale = Math.max(0.01, Math.min(1, (1 - Math.hypot(v[0], v[1])) / base + 0.05));
+          const squash = Math.min(z, scale);
+          const edge = clamp((scale - 0.08) / 0.30, 0, 1);
+          const den = 1 - z * z || 1;
+          painted.push({
+            p, px, py, z, radius, edge,
+            dx: 1 - (1 - squash) * v[0] * v[0] / den,
+            dy: 1 - (1 - squash) * v[1] * v[1] / den,
+            sh: (1 - squash) * v[0] * v[1] / den
+          });
+        }
+        painted.sort((a, b) => a.z - b.z);
+        for (const o of painted) {
+          const { p, px, py, z, radius: s, dx, dy, sh, edge } = o;
+          c.save();
+          c.translate(px, py);
+          c.transform(dx, sh, sh, dy, 0, 0);
+          c.globalAlpha = clamp(this.theme.far + (1 - this.theme.far) * Math.pow(z, 0.85) * 1.06, 0, 1) * edge;
+          const ring = this._ringColor(p, peak);
+          if (ring) {
+            c.beginPath();
+            c.arc(0, 0, s * 1.02, 0, TAU);
+            c.strokeStyle = ring;
+            c.lineWidth = Math.max(0.9, s * 0.062);
+            c.stroke();
+          }
+          const px2 = s * this.dpr * 2;
+          const mip = !px2 || px2 > 102 ? 0 : px2 > 55 ? 1 : px2 > 31 ? 2 : 3;
+          c.drawImage(p.sprite[mip], -s, -s, 2 * s, 2 * s);
+          c.restore();
+        }
+        this.painted = painted;
+        this._shade(c, r);
+        this._drawSphereLabels(c, painted);
       }
-      this.painted = front;
-      this._shade(c, r);
-      this._drawSphereLabels(c, front);
 
-      // 悬停 / 选中的弹性放大（欠阻尼弹簧，带一点点过冲）
+      // 悬停 / 选中的弹性放大（气泡浮起，带投影）
+      let enlarged = null;
+      for (const o of painted) if (this.hot === o.p || this.selected === o.p) enlarged = o;
       if (enlarged) {
         const { p, px, py, radius } = enlarged;
         const s = Math.max(radius, clamp(radius * (1 + 0.5 * (this.hotScale - 1)), radius, 96));
@@ -2455,6 +2755,8 @@
 
     destroy() {
       this.destroyed = true;
+      try { if (this._gl) { const lc = this._gl.getExtension('WEBGL_lose_context'); if (lc) lc.loseContext(); } } catch (e) { /* 忽略 */ }
+      this._gl = null; this._glFail = true;
       cancelAnimationFrame(this._raf);
       if (this._resizeObserver) this._resizeObserver.disconnect();
       window.removeEventListener('resize', this._onResize);
@@ -2532,6 +2834,7 @@
           const img = p.image || (p.avatar ? await load(p.avatar) : null);
           if (this._spriteRun !== run) return;
           p.image = img || null;
+          if (p.sprite && p.sprite[0]) this._glDropSprite(p.sprite[0]);
           p.sprite = avatarTile(img, p, theme);
           done++;
           this.dirty = true;
@@ -2540,7 +2843,7 @@
       };
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
       if (this._spriteRun !== run) return;
-      this.all.forEach(p => { if (!p.sprite) p.sprite = avatarTile(null, p, theme); });
+      this.all.forEach(p => { if (!p.sprite) { if (p.sprite && p.sprite[0]) this._glDropSprite(p.sprite[0]); p.sprite = avatarTile(null, p, theme); } });
       done = total;
       emit();
       if (this._spriteRun !== run) return;
