@@ -1165,6 +1165,9 @@
       const c = this.ctx;
       if (this.opts.layoutMode === 'rings') { this._renderRings(c); return; }
       if (this.opts.layoutMode === 'mosaic') { this._renderMosaic(c); return; }
+      if (this.opts.layoutMode === 'ranking') { this._renderRanking(c); return; }
+      if (this.opts.layoutMode === 'bubble') { this._renderBubble(c); return; }
+      if (this.opts.layoutMode === 'recap') { this._renderRecap(c); return; }
       const r = this.R * this.zoom;
       const q = this.orientation;
       const b = r * 1.42 + 60;
@@ -1720,7 +1723,7 @@
           const decay = Math.exp(-4.6 * dt);      // 与帧率无关的摩擦
           this.velocity = [this.velocity[0] * decay, this.velocity[1] * decay];
           this.jellyVel += (clamp(speed, 0, 1.6) - this.jelly) * 42 * dt;
-        } else if (this.run && now > this.freeze && !document.hidden && this.opts.layoutMode !== 'mosaic') {
+        } else if (this.run && now > this.freeze && !document.hidden && (this.opts.layoutMode === 'sphere' || this.opts.layoutMode === 'rings')) {
           if (this.opts.layoutMode === 'rings') {
             this.ringSpin = (this.ringSpin + this.opts.sweep * dt) % TAU;
             this.dirty = true;
@@ -1779,7 +1782,7 @@
 
     /* ── 交互 ── */
     rotate(dx, dy) {
-      if (this._recording || this.opts.layoutMode === 'mosaic') return;
+      if (this._recording || ['mosaic', 'ranking', 'bubble', 'recap'].indexOf(this.opts.layoutMode) >= 0) return;
       const n = Math.hypot(dx, dy);
       if (!n) return;
       this.orientation = qMul(qAxis(dy / n, dx / n, 0, n), this.orientation);
@@ -1810,7 +1813,7 @@
     }
     setLayout(mode) {
       if (this._recording) return this;
-      this.opts.layoutMode = mode === 'rings' || mode === 'mosaic' ? mode : 'sphere';
+      this.opts.layoutMode = ['rings', 'mosaic', 'ranking', 'bubble', 'recap'].indexOf(mode) >= 0 ? mode : 'sphere';
       this.selected = null;
       this.focus = null;
       this.velocity = [0, 0];
@@ -2207,6 +2210,356 @@
       g.restore();
       return painted;
     }
+    /* ═══ 新增静态视图（榜单 / 气泡 / 回顾）═══ */
+    _paintAvatar(c, p, x, y, rad, ringColor) {
+      c.save();
+      c.beginPath(); c.arc(x, y, rad, 0, TAU); c.closePath();
+      c.save(); c.clip();
+      const sp = p && p.sprite && p.sprite[0];
+      if (sp) c.drawImage(sp, x - rad, y - rad, rad * 2, rad * 2);
+      else { c.fillStyle = this.theme.tile || '#e9e1d2'; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+      c.restore();
+      if (ringColor) {
+        c.beginPath(); c.arc(x, y, rad, 0, TAU);
+        c.lineWidth = Math.max(1.5, rad * 0.075); c.strokeStyle = ringColor; c.stroke();
+      }
+      c.beginPath(); c.arc(x, y, rad, 0, TAU);
+      c.lineWidth = 1; c.strokeStyle = 'rgba(60,45,25,.12)'; c.stroke();
+      c.restore();
+    }
+
+    _renderRanking(c) {
+      const w = this.W, h = this.H, theme = this.theme;
+      c.clearRect(0, 0, w, h);
+      c.save();
+      c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
+      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const items = this.view.slice().sort((a, b) => b.value - a.value);
+      const m = Math.round(clamp(w * 0.04, 20, 44));
+      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.fillStyle = theme.ink;
+      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.fillText('互动榜单', m, m + 28);
+      c.fillStyle = subCol; c.font = '500 12.5px ' + F;
+      c.fillText('按 xcircle 互动分排序 · 回复3 / 引用2 / 提及1.5 / 转发1 · ' + items.length + ' 人', m, m + 50);
+      if (this.opts.owner && this.opts.owner.handle) {
+        c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 13.5px ' + F;
+        c.fillText('@' + this.opts.owner.handle, w - m, m + 28);
+      }
+      const top = m + 72, bottom = h - Math.max(18, m * 0.5);
+      const n = items.length;
+      this.painted = [];
+      if (!n) {
+        c.textAlign = 'left'; c.fillStyle = subCol; c.font = '500 15px ' + F;
+        c.fillText('暂无互动数据', m, top + 24);
+        c.restore(); return;
+      }
+      const cols = n <= 10 ? 1 : n <= 24 ? 2 : n <= 56 ? 3 : 4;
+      const rows = Math.ceil(n / cols);
+      const colGap = cols > 1 ? 24 : 0;
+      const colW = (w - m * 2 - colGap * (cols - 1)) / cols;
+      const rowH = Math.min(58, (bottom - top) / rows);
+      const showRank = this.opts.showRank !== false;
+      const showLabels = this.opts.showLabels !== false;
+      const showCounts = this.opts.showCounts !== false;
+      const rankW = showRank ? Math.round(rowH * 0.62) : 0;
+      const avD = Math.max(14, Math.min(44, rowH - 9));
+      const fsN = Math.max(10, Math.min(16, Math.round(rowH * 0.33)));
+      const fsS = Math.max(9.5, Math.min(14, Math.round(rowH * 0.30)));
+      const maxVal = Math.max(0.001, items[0].value);
+      const painted = [];
+      items.forEach((p, i) => {
+        const col = Math.floor(i / rows), row = i % rows;
+        const x0 = m + col * (colW + colGap);
+        const yc = top + row * rowH + rowH / 2;
+        const bx = x0 + rankW, bw = colW - rankW;
+        // 行底
+        c.fillStyle = theme.dark ? 'rgba(245,239,224,.05)' : 'rgba(43,36,23,.032)';
+        c.beginPath();
+        if (c.roundRect) c.roundRect(bx, yc - rowH / 2 + 2, bw, rowH - 4, Math.min(9, rowH * 0.3)); else c.rect(bx, yc - rowH / 2 + 2, bw, rowH - 4);
+        c.fill();
+        // 分数条（按最高分归一）
+        const gcol = (this.groupColor && this.groupColor.get(p.group)) || theme.accent;
+        const barW = Math.max(8, bw * Math.min(1, p.value / maxVal));
+        c.save(); c.globalAlpha = theme.dark ? 0.20 : 0.15; c.fillStyle = gcol;
+        c.beginPath();
+        if (c.roundRect) c.roundRect(bx, yc - rowH / 2 + 2, barW, rowH - 4, Math.min(9, rowH * 0.3)); else c.rect(bx, yc - rowH / 2 + 2, barW, rowH - 4);
+        c.fill(); c.restore();
+        // 名次
+        c.textBaseline = 'middle';
+        if (showRank) {
+          c.textAlign = 'left';
+          c.fillStyle = i < 3 ? theme.accent : (theme.dark ? 'rgba(245,239,224,.45)' : 'rgba(43,36,23,.38)');
+          c.font = (i < 3 ? '700 ' : '600 ') + Math.max(10.5, Math.round(rowH * 0.33)) + 'px ' + F;
+          c.fillText(String(i + 1).padStart(2, '0'), x0 + 1, yc + 0.5);
+        }
+        // 头像
+        const avX = bx + 4 + avD / 2;
+        this._paintAvatar(c, p, avX, yc, avD / 2, (this.groupColor && this.groupColor.get(p.group)) || null);
+        painted.push({ p: p, px: avX, py: yc, radius: avD / 2, z: 1, edge: 1, dx: 1, dy: 1, sh: 0 });
+        // 文本区
+        const tx = avX + avD / 2 + Math.max(6, rowH * 0.16);
+        const rightW = showCounts ? Math.max(40, fsS * 4.1) : 6;
+        const nameW = Math.max(16, bx + bw - tx - rightW - 8);
+        const twoLine = rowH >= 34 && showLabels && showCounts;
+        if (showLabels) {
+          c.textAlign = 'left'; c.fillStyle = theme.ink;
+          c.font = '600 ' + fsN + 'px ' + F;
+          c.fillText(this._fitName(p.name || p.handle, nameW, fsN), tx, yc - (twoLine ? fsN * 0.34 : 0));
+          if (rowH >= 34 && showCounts) {
+            c.fillStyle = subCol;
+            c.font = '500 ' + Math.max(8.5, Math.round(fsS * 0.80)) + 'px ' + F;
+            c.fillText(this._fitName('@' + p.handle, nameW, fsS * 0.8), tx, yc + fsN * 0.68);
+          }
+        }
+        if (showCounts) {
+          c.textAlign = 'right'; c.fillStyle = theme.ink;
+          c.font = '700 ' + fsS + 'px ' + F;
+          c.fillText(this._fmtScore(p.value) + ' 分', bx + bw - 8, yc - (rowH >= 34 ? fsS * 0.22 : 0));
+          if (rowH >= 34) {
+            c.fillStyle = subCol;
+            c.font = '500 ' + Math.max(8.5, Math.round(fsS * 0.78)) + 'px ' + F;
+            c.fillText('发 ' + this._fmtScore(p.raw && p.raw.sent) + ' · 收 ' + this._fmtScore(p.raw && p.raw.received), bx + bw - 8, yc + fsS * 0.80);
+          }
+        }
+      });
+      this.painted = painted;
+      c.restore();
+    }
+
+    _renderBubble(c) {
+      const w = this.W, h = this.H, theme = this.theme;
+      c.clearRect(0, 0, w, h);
+      c.save();
+      c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
+      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const items = this.view.slice().sort((a, b) => b.value - a.value);
+      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const m = Math.round(clamp(w * 0.04, 20, 44));
+      // 左侧信息栏
+      const sideW = Math.min(236, Math.max(158, w * 0.21));
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = theme.ink;
+      c.font = '700 ' + Math.round(clamp(w * 0.030, 22, 32)) + 'px ' + F;
+      c.fillText('互动气泡', m, m + 28);
+      c.fillStyle = subCol; c.font = '500 12.5px ' + F;
+      c.fillText('气泡越大 · 互动分越高', m, m + 50);
+      const totalScore = items.reduce(function (s, p) { return s + p.value; }, 0);
+      const mutual = items.filter(function (p) { return p.group === 'mutual'; }).length;
+      let sy = m + 92;
+      [['互动人数', String(items.length)], ['双向互动', String(mutual)], ['互动总分', this._fmtScore(totalScore)]].forEach(function (row) {
+        c.fillStyle = subCol; c.font = '500 12px ' + F; c.fillText(row[0], m, sy);
+        c.fillStyle = theme.ink; c.font = '700 23px ' + F; c.fillText(row[1], m, sy + 27);
+        sy += 60;
+      });
+      // 图例（底部）
+      const gl = this.opts.groupLabels || {};
+      const groups = (this.groups && this.groups.length ? this.groups : ['default']);
+      let ly = h - m - (groups.length - 1) * 18;
+      groups.slice().reverse().forEach((g) => {
+        c.beginPath(); c.arc(m + 5, ly - 4, 5, 0, TAU);
+        c.fillStyle = (this.groupColor && this.groupColor.get(g)) || theme.accent; c.fill();
+        c.textAlign = 'left'; c.fillStyle = subCol; c.font = '500 12px ' + F;
+        c.fillText(gl[g] || g, m + 16, ly);
+        ly += 18;
+      });
+      const areaX = m + sideW + 18, areaY = m * 0.6, areaW = w - areaX - m, areaH = h - areaY - m * 0.6;
+      const n = items.length;
+      this.painted = [];
+      if (!n || areaW < 120) { c.fillStyle = subCol; c.font = '500 14px ' + F; c.fillText('暂无互动数据', areaX, m + 30); c.restore(); return; }
+      const maxV = Math.max(0.001, items[0].value);
+      let sumR2 = 0, sumR = 0;
+      const ratios = items.map(function (p) { const rr = Math.sqrt(Math.max(0.05, p.value) / maxV); sumR2 += rr * rr; sumR += rr; return rr; });
+      // 目标填充面积约 34%，并结合总数限制最大半径
+      let base = Math.sqrt(areaW * areaH * 0.34 / (Math.PI * Math.max(0.05, sumR2)));
+      base = Math.min(base, areaH * 0.22, areaW * 0.22);
+      base = Math.max(base, 11);
+      const cx0 = areaX + areaW / 2, cy0 = areaY + areaH / 2;
+      const nodes = items.map(function (p, i) {
+        const r = Math.max(9, base * ratios[i]);
+        const band = Math.min(areaW, areaH) * 0.32 * Math.sqrt(n <= 1 ? 0 : i / n);
+        const a = i * 2.39996323;
+        return { p: p, r: r, x: cx0 + Math.cos(a) * band, y: cy0 + Math.sin(a) * band };
+      });
+      // 碰撞松弛（静态视图只渲染一次，160 次迭代足够稳）
+      const lblH = this.opts.showLabels !== false ? 17 : 0;
+      for (let it = 0; it < 180; it++) {
+        for (let i = 0; i < n; i++) {
+          const A = nodes[i];
+          for (let j = i + 1; j < n; j++) {
+            const B = nodes[j];
+            let dx = B.x - A.x, dy = B.y - A.y;
+            let d = Math.hypot(dx, dy) || 0.001;
+            const minD = A.r + B.r + 2;
+            if (d < minD) {
+              const push = (minD - d) * 0.5; dx /= d; dy /= d;
+              A.x -= dx * push; A.y -= dy * push; B.x += dx * push; B.y += dy * push;
+            }
+          }
+        }
+        for (let i = 0; i < n; i++) {
+          const o = nodes[i];
+          o.x = clamp(o.x, areaX + o.r + 1, areaX + areaW - o.r - 1);
+          o.y = clamp(o.y, areaY + o.r + 1, areaY + areaH - o.r - lblH - 16);
+        }
+      }
+      // 按半径从小到大画，大的在上层更清晰
+      const order = nodes.map(function (_, i) { return i; }).sort(function (a, b) { return nodes[a].r - nodes[b].r; });
+      const painted = [];
+      order.forEach((idx) => {
+        const o = nodes[idx], p = o.p;
+        const ring = (this.groupColor && this.groupColor.get(p.group)) || null;
+        c.save();
+        c.shadowColor = theme.dark ? 'rgba(0,0,0,.45)' : 'rgba(60,45,25,.20)';
+        c.shadowBlur = 14; c.shadowOffsetY = 4;
+        c.beginPath(); c.arc(o.x, o.y, o.r, 0, TAU); c.fillStyle = theme.tile || '#e9e1d2'; c.fill();
+        c.restore();
+        this._paintAvatar(c, p, o.x, o.y, o.r, ring);
+        const small = o.r < 22; // 小气泡不画文字，避免标签互相压住
+        if (this.opts.showLabels !== false && !small) {
+          const fs = clamp(o.r * 0.31, 9.5, 15);
+          c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.font = '600 ' + fs.toFixed(1) + 'px ' + F;
+          const nm = this._fitName(p.name || p.handle, Math.max(24, o.r * 2.7), fs);
+          const tw = c.measureText(nm).width;
+          const ty = o.y + o.r + fs * 0.82 + 2;
+          c.fillStyle = theme.paper; c.globalAlpha = 0.86;
+          c.fillRect(o.x - tw / 2 - 3, ty - fs * 0.68, tw + 6, fs * 1.36);
+          c.globalAlpha = 1; c.fillStyle = theme.ink;
+          c.fillText(nm, o.x, ty);
+        }
+        if (this.opts.showCounts !== false && !small) {
+          const fs2 = clamp(o.r * 0.24, 8.5, 11.5);
+          const ty2 = o.y + o.r + (this.opts.showLabels !== false ? Math.max(15, clamp(o.r * 0.31, 9.5, 15) * 1.64 + 6) : 10) + fs2 * 0.2;
+          c.font = '600 ' + fs2.toFixed(1) + 'px ' + F; c.textAlign = 'center'; c.textBaseline = 'middle';
+          const txt = this._fmtScore(p.value) + ' 分';
+          const tw2 = c.measureText(txt).width;
+          c.fillStyle = theme.paper; c.globalAlpha = 0.86; c.fillRect(o.x - tw2 / 2 - 3, ty2 - fs2 * 0.68, tw2 + 6, fs2 * 1.36); c.globalAlpha = 1;
+          c.fillStyle = theme.dark ? 'rgba(245,239,224,.78)' : 'rgba(43,36,23,.72)';
+          c.fillText(txt, o.x, ty2);
+        }
+        painted.push({ p: p, px: o.x, py: o.y, radius: o.r, z: 1, edge: 1, dx: 1, dy: 1, sh: 0 });
+      });
+      this.painted = painted;
+      c.restore();
+    }
+
+    _renderRecap(c) {
+      const w = this.W, h = this.H, theme = this.theme;
+      c.clearRect(0, 0, w, h);
+      c.save();
+      c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
+      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const items = this.view.slice().sort((a, b) => b.value - a.value);
+      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const m = Math.round(clamp(w * 0.04, 20, 46));
+      const owner = this.opts.owner || {};
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.fillStyle = theme.ink;
+      c.font = '700 ' + Math.round(clamp(w * 0.034, 24, 36)) + 'px ' + F;
+      c.fillText('互动星球 · 回顾', m, m + 34);
+      c.fillStyle = subCol; c.font = '500 13px ' + F;
+      c.fillText('@' + (owner.handle || '') + ' 的互动圈', m, m + 58);
+      c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 13px ' + F;
+      c.fillText('按互动分排序', w - m, m + 34);
+      const cardX = m, cardY = m + 80, cardW = w - m * 2, cardH = h - cardY - m;
+      c.save();
+      c.shadowColor = theme.dark ? 'rgba(0,0,0,.4)' : 'rgba(60,45,25,.16)';
+      c.shadowBlur = 30; c.shadowOffsetY = 10;
+      c.beginPath();
+      if (c.roundRect) c.roundRect(cardX, cardY, cardW, cardH, 24); else c.rect(cardX, cardY, cardW, cardH);
+      c.fillStyle = theme.dark ? 'rgba(255,255,255,.045)' : '#fffdf8'; c.fill();
+      c.restore();
+      this.painted = [];
+      if (!items.length) {
+        c.fillStyle = subCol; c.font = '500 15px ' + F; c.textAlign = 'center';
+        c.fillText('暂无互动数据', w / 2, cardY + cardH / 2);
+        c.restore(); return;
+      }
+      c.save();
+      c.beginPath();
+      if (c.roundRect) c.roundRect(cardX, cardY, cardW, cardH, 24); else c.rect(cardX, cardY, cardW, cardH);
+      c.clip();
+      const cx = cardX + cardW / 2;
+      const n = items.length;
+      const showLabels = this.opts.showLabels !== false;
+      const showCounts = this.opts.showCounts !== false;
+      const painted = [];
+      const champ = items[0];
+      const heroR = Math.min(cardH * 0.24, cardW * 0.10, 96);
+      const heroY = cardY + cardH * 0.30;
+      // 冠军背光
+      const halo = c.createRadialGradient(cx, heroY, heroR * 0.6, cx, heroY, heroR * 1.9);
+      halo.addColorStop(0, theme.dark ? 'rgba(224,170,75,.22)' : 'rgba(224,170,75,.20)');
+      halo.addColorStop(1, 'rgba(224,170,75,0)');
+      c.fillStyle = halo; c.beginPath(); c.arc(cx, heroY, heroR * 1.9, 0, TAU); c.fill();
+      this._paintAvatar(c, champ, cx, heroY, heroR, (this.groupColor && this.groupColor.get(champ.group)) || theme.accent);
+      if (this.opts.showRank !== false) this._drawRankBadge(c, cx + heroR * 0.72, heroY - heroR * 0.72, Math.max(11, heroR * 0.26), 1, 1);
+      painted.push({ p: champ, px: cx, py: heroY, radius: heroR, z: 1, edge: 1, dx: 1, dy: 1, sh: 0 });
+      c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      if (showLabels) {
+        c.fillStyle = theme.ink;
+        c.font = '700 ' + Math.round(clamp(w * 0.030, 22, 34)) + 'px ' + F;
+        c.fillText(this._fitName(champ.name || champ.handle, cardW * 0.6, 28), cx, heroY + heroR + 38);
+        c.fillStyle = subCol; c.font = '500 13px ' + F;
+        c.fillText('@' + champ.handle + ' · 最常互动', cx, heroY + heroR + 60);
+      }
+      if (showCounts) {
+        c.fillStyle = theme.accent; c.font = '700 22px ' + F;
+        c.fillText(this._fmtScore(champ.value) + ' 分', cx, heroY + heroR + (showLabels ? 92 : 38));
+      }
+      // 第 2 / 3 名
+      const sideR = heroR * 0.56;
+      const sideY = Math.min(heroY + heroR * 0.62, cardY + cardH - 210);
+      [[1, cardX + cardW * 0.20, '亚军'], [2, cardX + cardW * 0.80, '季军']].forEach((conf) => {
+        const p = items[conf[0]]; if (!p) return;
+        const ox = conf[1], oy = sideY;
+        const halo2 = c.createRadialGradient(ox, oy, sideR * 0.6, ox, oy, sideR * 1.8);
+        halo2.addColorStop(0, 'rgba(201,100,66,.15)'); halo2.addColorStop(1, 'rgba(201,100,66,0)');
+        c.fillStyle = halo2; c.beginPath(); c.arc(ox, oy, sideR * 1.8, 0, TAU); c.fill();
+        this._paintAvatar(c, p, ox, oy, sideR, (this.groupColor && this.groupColor.get(p.group)) || null);
+        if (this.opts.showRank !== false) this._drawRankBadge(c, ox + sideR * 0.72, oy - sideR * 0.72, Math.max(8, sideR * 0.28), conf[0] + 1, 1);
+        painted.push({ p: p, px: ox, py: oy, radius: sideR, z: 1, edge: 1, dx: 1, dy: 1, sh: 0 });
+        c.textAlign = 'center';
+        if (showLabels) {
+          c.fillStyle = theme.ink; c.font = '600 14.5px ' + F;
+          c.fillText(this._fitName(p.name || p.handle, cardW * 0.26, 14.5), ox, oy + sideR + 24);
+        }
+        if (showCounts) {
+          c.fillStyle = theme.accent; c.font = '600 12.5px ' + F;
+          c.fillText(this._fmtScore(p.value) + ' 分', ox, oy + sideR + (showLabels ? 43 : 24));
+        }
+      });
+      // 4 名以后：迷你头像一排（最多 11 个）
+      const rest = items.slice(3, 14);
+      if (rest.length) {
+        const rowY = cardY + cardH - 92;
+        const rr = Math.min(24, Math.max(14, (cardW - 120) / (rest.length * 2.5)));
+        const step = Math.min(86, (cardW - m * 2) / Math.max(1, rest.length));
+        const x0 = cx - step * (rest.length - 1) / 2;
+        rest.forEach(function (p, i) {
+          const ox = x0 + i * step;
+          this._paintAvatar(c, p, ox, rowY, rr, (this.groupColor && this.groupColor.get(p.group)) || null);
+          painted.push({ p: p, px: ox, py: rowY, radius: rr, z: 1, edge: 1, dx: 1, dy: 1, sh: 0 });
+          if (showLabels) {
+            c.fillStyle = theme.ink; c.font = '600 11.5px ' + F; c.textAlign = 'center';
+            c.fillText(this._fitName(p.name || p.handle, step - 8, 11.5), ox, rowY + rr + 17);
+          }
+        }, this);
+      }
+      // 底部统计条
+      const totalScore = items.reduce(function (s, p) { return s + p.value; }, 0);
+      const mutual = items.filter(function (p) { return p.group === 'mutual'; }).length;
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.fillStyle = subCol; c.font = '500 12.5px ' + F;
+      c.fillText(items.length + ' 人互动 · 双向 ' + mutual + ' 人 · 总分 ' + this._fmtScore(totalScore), cardX + 24, cardY + cardH - 22);
+      c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 12.5px ' + F;
+      c.fillText('@' + (owner.handle || ''), cardX + cardW - 24, cardY + cardH - 22);
+      c.restore();
+      this.painted = painted;
+      c.restore();
+    }
+
     _renderMosaic(c) {
       const w = this.W, h = this.H;
       c.clearRect(0, 0, w, h);
@@ -2345,74 +2698,21 @@
       if (this.toast) { this.toast.textContent = this.labels.noCors; this.toast.hidden = false; }
       this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
     }
-    /* 成片方图：深空星野 + 行星辉光 + 轨道弧 + ORBIT/日期/人数总分角标，
-       球体按参考成片的比例（半径约为画幅 42%）居中。只用于导出的 GIF/视频帧，不影响页面外观。 */
-    _paintOrbitFrame(c, size) {
-      const cx = size / 2, cy = size / 2;
-      const R = size * (453 / 1080);
-      // 深空渐变
-      const bg = c.createRadialGradient(cx - R * 0.15, cy - R * 0.04, 0, cx, cy, Math.max(R * 1.78, size * 0.72));
-      bg.addColorStop(0, '#1a2245'); bg.addColorStop(0.46, '#101428'); bg.addColorStop(0.81, '#070914'); bg.addColorStop(1, '#060812');
-      c.fillStyle = bg; c.fillRect(0, 0, size, size);
-      // 固定种子星野（每帧一致，不闪烁）
-      let seed = 157;
-      const rand = () => { seed = (1664525 * seed + 1013904223) >>> 0; return seed / 4294967296; };
-      const f = clamp(size / 1350, 0.72, 1.55);
-      const stars = Math.min(1400, Math.floor(size * size / 1950));
-      for (let i = 0; i < stars; i++) {
-        const u = rand() * size, v = rand() * size, k = rand(), d = (0.36 + 0.85 * k * k) * f;
-        c.fillStyle = 'rgba(199,212,255,' + (0.07 + rand() * 0.52) + ')';
-        c.beginPath(); c.arc(u, v, d, 0, TAU); c.fill();
-        if (k > 0.98) { c.fillRect(u - 0.35 * f, v - d * 3, 0.7 * f, d * 6); c.fillRect(u - d * 3, v - 0.35 * f, d * 6, 0.7 * f); }
-      }
-      // 行星背后的冷色辉光
-      const glow = c.createRadialGradient(cx, cy, R * 0.86, cx, cy, R * 1.36);
-      glow.addColorStop(0, 'rgba(96,120,235,.34)'); glow.addColorStop(0.45, 'rgba(70,90,200,.14)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = glow; c.beginPath(); c.arc(cx, cy, R * 1.36, 0, TAU); c.fill();
-      // 两道淡淡的轨道弧（只在成片里做氛围，页面上没有）
-      c.save(); c.translate(cx, cy);
-      for (const o of [[1.36, 0.64, -0.43, '156,156,255'], [1.21, 0.83, 0.64, '130,168,255']]) {
-        c.save(); c.rotate(o[2]);
-        c.beginPath(); c.ellipse(0, 0, R * o[0], R * o[1], 0, 0, TAU);
-        c.strokeStyle = 'rgba(' + o[3] + ',.20)'; c.lineWidth = Math.max(0.65, R * 0.0021); c.stroke();
-        c.restore();
-      }
-      c.restore();
-      // 当前帧的球体（含头像与名字）按成片比例嵌入
-      const stageR = this.R * this.zoom;
-      if (stageR > 0) {
-        const side = Math.min(this.W, this.H, stageR * 2.38);
-        const k = R / stageR;
-        const dw = side * k;
-        const sx = Math.max(0, Math.min(this.W - side, this.cx - side / 2));
-        const sy = Math.max(0, Math.min(this.H - side, this.cy - side / 2));
-        const dpr = this.dpr || 1;
-        c.save();
-        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-        c.drawImage(this.canvas, sx * dpr, sy * dpr, side * dpr, side * dpr, cx - dw / 2, cy - dw / 2, dw, dw);
-        c.restore();
-      }
-      // 角标：ORBIT / 日期 / 互动星球 / 人数 · 总分（与参考成片同位置）
-      const u = size / 1080;
+    /* 导出方图：正常米黄背景（跟随当前主题 theme.paper）+ 当前视图的方形裁切，保留名字/分数/名次等所有已勾选显示项。 */
+    _paintExportFrame(c, size) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalAlpha = 1;
+      c.fillStyle = this.theme.paper;
+      c.fillRect(0, 0, size, size);
+      const side = Math.min(this.W, this.H);
+      const sx = Math.max(0, Math.min(this.W - side, this.cx - side / 2));
+      const sy = Math.max(0, Math.min(this.H - side, this.cy - side / 2));
+      const dpr = this.dpr || 1;
       c.save();
-      c.textBaseline = 'alphabetic';
-      c.font = '500 ' + (24 * u).toFixed(1) + 'px "Avenir Next","PingFang SC","Microsoft YaHei",Arial,sans-serif';
-      c.textAlign = 'right'; c.fillStyle = '#c3c7de';
-      const d = new Date();
-      const ds = d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0');
-      c.fillText(ds, size - 50 * u, 65 * u);
-      c.textAlign = 'left';
-      c.font = '600 ' + (25 * u).toFixed(1) + 'px "Avenir Next","PingFang SC","Microsoft YaHei",Arial,sans-serif';
-      try { c.letterSpacing = (3 * u).toFixed(1) + 'px'; } catch (e) { /* 老浏览器忽略 */ }
-      c.fillStyle = '#eceafd'; c.fillText('ORBIT', 49 * u, 65 * u);
-      try { c.letterSpacing = '0px'; } catch (e) { /* 老浏览器忽略 */ }
-      c.font = '500 ' + (21 * u).toFixed(1) + 'px "Avenir Next","PingFang SC","Microsoft YaHei",Arial,sans-serif';
-      c.fillStyle = '#bec6e0';
-      c.fillText('互动星球', 50 * u, size - 50 * u);
-      c.textAlign = 'right';
-      const people = this.view.length;
-      const total = this.view.reduce(function (sum, p) { return sum + (p.value || 0); }, 0);
-      c.fillText(people + ' 人  ·  ' + this._fmtScore(total) + ' 分', size - 50 * u, size - 50 * u);
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = 'high';
+      if (!(this._gl && !this._glLost && !this._glFail)) c.drawImage(this.sky, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
+      c.drawImage(this.canvas, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
       c.restore();
     }
 
@@ -2443,7 +2743,7 @@
       let failure, encoder;
       const prevClean = this._exportClean;
       this._recording = true;
-      this._exportClean = true; // 成片不画名字/名次徽章等交互层（与参考 square() 的 render(interact=false) 一致）
+      this._exportClean = false; // 成片不画名字/名次徽章等交互层（与参考 square() 的 render(interact=false) 一致）
       try {
         const config = { codec: 'vp8', width: c.width, height: c.height, framerate: fps,
           bitrate: opts.bitsPerSecond || 8e6, hardwareAcceleration: 'prefer-software' };
@@ -2464,7 +2764,7 @@
           this._render();
           g.setTransform(1, 0, 0, 1, 0, 0);
           if (square) {
-            this._paintOrbitFrame(g, 1080);
+            this._paintExportFrame(g, 1080);
           } else {
             g.fillStyle = this.theme.paper;
             g.fillRect(0, 0, c.width, c.height);
@@ -2551,7 +2851,7 @@
         const prevRun = this.run;
         const prevClean = this._exportClean;
         this._recording = true;
-        this._exportClean = true;
+        this._exportClean = false;
         this.focus = null;
         this.velocity = [0, 0];
 
@@ -2596,7 +2896,7 @@
         const draw = () => {
           g.setTransform(1, 0, 0, 1, 0, 0);
           if (square) {
-            this._paintOrbitFrame(g, 1080);
+            this._paintExportFrame(g, 1080);
           } else {
             g.fillStyle = this.theme.paper;
             g.fillRect(0, 0, c.width, c.height);
@@ -2641,9 +2941,9 @@
        opts: { size, fps, duration, onProgress } */
     async exportGif(opts = {}) {
       if (this._recording || !this.W || !this.H) return null;
-      if (this.opts.layoutMode === 'mosaic') throw new Error('拼图是静态海报，请选择导出图片');
+      if (this.opts.layoutMode === 'mosaic' || this.opts.layoutMode === 'ranking' || this.opts.layoutMode === 'bubble' || this.opts.layoutMode === 'recap') throw new Error('该视图是静态版面，请使用「下载图片」或视频导出');
       const size = Math.max(160, Math.min(720, Math.round(Number(opts.size) || 480)));
-      const fps = Math.max(6, Math.min(20, Math.round(Number(opts.fps) || 10)));
+      const fps = Math.max(6, Math.min(30, Math.round(Number(opts.fps) || 15)));
       const duration = Math.max(1, Math.min(30, Number(opts.duration) || 16)); // 默认 16 秒一整圈，与参考成片一致
       const count = Math.max(2, Math.round(duration * fps));
       const delay = Math.max(2, Math.round(100 / fps));
@@ -2661,8 +2961,13 @@
       c.width = c.height = size;
       const g = c.getContext('2d', { willReadFrequently: true });
       const frames = [];
+      // 零延迟让出主线程：比 setTimeout(0)（浏览器最小 4ms 钳制）快得多，同时保持进度可刷新
+      let yieldResolve = null;
+      const ych = new MessageChannel();
+      ych.port1.onmessage = () => { const fn = yieldResolve; yieldResolve = null; if (fn) fn(); };
+      const yieldTask = () => new Promise(res => { yieldResolve = res; ych.port2.postMessage(0); });
       this._recording = true;
-      this._exportClean = true;
+      this._exportClean = false;
       this.hot = null; this.selected = null; this.intro = 1;
       this.velocity = [0, 0]; this.focus = null;
       try {
@@ -2676,21 +2981,14 @@
           this._render();
           g.save();
           g.setTransform(1, 0, 0, 1, 0, 0);
-          if (this.opts.layoutMode === 'sphere') {
-            this._paintOrbitFrame(g, size); // 与视频同一套 16 秒成片逻辑：深空星野 + ORBIT 角标 + 球体
-          } else {
-            g.fillStyle = this.theme.paper;
-            g.fillRect(0, 0, size, size);
-            g.drawImage(this.sky, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
-            g.drawImage(this.canvas, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
-          }
+          this._paintExportFrame(g, size); // 米黄背景 + 头像球 + 名字/分数/名次（遵循界面开关）
           g.restore();
           let px;
           try { px = g.getImageData(0, 0, size, size).data; }
           catch (e) { const te = new Error('TAINTED_CANVAS'); te.code = 'TAINTED'; throw te; }
           frames.push(new Uint8Array(px.buffer, px.byteOffset, px.byteLength));
           onP(((i + 1) / count) * 0.45);
-          if (i % 3 === 2) await new Promise(r => setTimeout(r, 0));
+          if (i % 8 === 7) await yieldTask();
         }
       } finally {
         this.orientation = q0;
@@ -2700,6 +2998,7 @@
         this._recording = false;
         this._exportClean = prevClean;
         this.dirty = true;
+        try { ych.port1.close(); ych.port2.close(); } catch (e) { /* 忽略 */ }
       }
       const result = this._gifEncode(frames, size, size, delay, function (p) { onP(0.45 + p * 0.55); });
       return {
@@ -2711,9 +3010,11 @@
     }
 
     /* 真正的 GIF89a 编码器：中位切分调色板 + 5bit LUT 映射 + LZW + 帧间透明差分 */
+    /* GIF89a 编码器（高性能版）：中位切分调色板 + 5bit LUT + 整型哈希 LZW + 帧间变化包围盒。
+       只重编码与上一帧不同的矩形区域（disposal=1），体积更小、速度更快，兼容所有标准解码器。 */
     _gifEncode(frames, w, h, delay, onProgress) {
       const n = frames.length, npix = w * h;
-      /* 1) 采样：每帧均匀取 320 像素，拼成调色板样本 */
+      /* 1) 调色板采样 */
       const SPF = 320;
       const samples = new Array(n * SPF);
       let si = 0;
@@ -2724,7 +3025,7 @@
           samples[si++] = (d[idx] << 16) | (d[idx + 1] << 8) | d[idx + 2];
         }
       }
-      /* 2) 中位切分到 255 色（索引 255 留给透明） */
+      /* 2) 中位切分到 255 色 */
       const boxInfo = list => {
         let r0 = 255, r1 = 0, g0 = 255, g1 = 0, b0 = 255, b1 = 0;
         for (let i = 0; i < list.length; i++) {
@@ -2767,7 +3068,7 @@
         const m = list.length || 1;
         palette[i * 3] = Math.round(r / m); palette[i * 3 + 1] = Math.round(gg / m); palette[i * 3 + 2] = Math.round(b / m);
       }
-      /* 3) 5-5-5 查找表：32768 个格子预先找最近调色板色 */
+      /* 3) 5-5-5 LUT */
       const lut = new Uint8Array(32768);
       for (let r = 0; r < 32; r++) {
         const rr = (r << 3) | 4;
@@ -2785,8 +3086,8 @@
           }
         }
       }
-      if (onProgress) onProgress(0.15);
-      /* 4) 字节流写出 */
+      if (onProgress) onProgress(0.12);
+      /* 4) 字节流 */
       let cap = 1 << 20, buf = new Uint8Array(cap), len = 0;
       const need = extra => {
         if (len + extra <= cap) return;
@@ -2795,69 +3096,108 @@
       };
       const byte = b => { if (len >= cap) need(1); buf[len++] = b & 255; };
       const u16 = v => { byte(v & 255); byte((v >> 8) & 255); };
-      const str = s => { for (let i = 0; i < s.length; i++) byte(s.charCodeAt(i)); };
+      const str = s2 => { for (let i = 0; i < s2.length; i++) byte(s2.charCodeAt(i)); };
       str('GIF89a');
       u16(w); u16(h); byte(0xF7); byte(0); byte(0);
       need(768); buf.set(palette, len); len += 768;
-      // NETSCAPE2.0 无限循环
       byte(0x21); byte(0xFF); byte(0x0B); str('NETSCAPE2.0'); byte(3); byte(1); u16(0); byte(0);
 
+      const HSIZE = 5003;
+      const hKeys = new Int32Array(HSIZE);
+      const hVals = new Int32Array(HSIZE);
+      const sub = new Uint8Array(255);
       const lzw = indices => {
-        const minCode = 8, clear = 1 << minCode, eoi = clear + 1;
-        let codeSize = minCode + 1, nextCode = eoi + 1;
-        let cur = 0, curBits = 0;
-        const sub = new Uint8Array(255); let subLen = 0;
+        hKeys.fill(-1);
+        let codeSize = 9, nextCode = 258;
+        let cur = 0, curBits = 0, subLen = 0, clearFlag = false;
         const flushSub = () => { if (subLen) { byte(subLen); need(subLen); buf.set(sub.subarray(0, subLen), len); len += subLen; subLen = 0; } };
         const putByte = b => { sub[subLen++] = b; if (subLen === 255) flushSub(); };
         const emit = code => {
           cur |= code << curBits; curBits += codeSize;
           while (curBits >= 8) { putByte(cur & 255); cur >>= 8; curBits -= 8; }
-          // 与解码端严格同步：字典写满 2^codeSize 后，下一个码仍用旧位宽输出，之后才加宽
-          if (nextCode > (1 << codeSize) - 1 && codeSize < 12) codeSize++;
+          if (nextCode > (1 << codeSize) - 1 || clearFlag) {
+            if (clearFlag) { codeSize = 9; clearFlag = false; }
+            else if (codeSize < 12) codeSize++;
+          }
         };
-        emit(clear);
-        let dict = new Map();
+        emit(256);
         let prefix = indices[0];
         for (let i = 1; i < indices.length; i++) {
-          const c = indices[i];
-          const key = prefix * 256 + c;
-          const hit = dict.get(key);
-          if (hit !== undefined) { prefix = hit; continue; }
-          emit(prefix);
-          if (nextCode < 4096) {
-            dict.set(key, nextCode);
-            nextCode++;
-          } else {
-            emit(clear);
-            dict = new Map();
-            codeSize = minCode + 1; nextCode = eoi + 1;
+          const m = indices[i];
+          const v = (m << 12) + prefix;
+          let M = (m << 4) ^ prefix;
+          if (hKeys[M] === v) { prefix = hVals[M]; continue; }
+          const step = M === 0 ? 1 : HSIZE - M;
+          let found = false;
+          while (hKeys[M] >= 0) {
+            M -= step; if (M < 0) M += HSIZE;
+            if (hKeys[M] === v) { found = true; break; }
           }
-          prefix = c;
+          if (found) { prefix = hVals[M]; continue; }
+          emit(prefix);
+          prefix = m;
+          if (nextCode < 4096) {
+            hVals[M] = nextCode++;
+            hKeys[M] = v;
+          } else {
+            hKeys.fill(-1);
+            nextCode = 258;
+            clearFlag = true;
+            emit(256);
+          }
         }
         emit(prefix);
-        emit(eoi);
+        emit(257);
         if (curBits > 0) putByte(cur & 255);
         flushSub();
         byte(0);
       };
 
-      /* 5) 逐帧编码：与上一帧完全相同的像素写透明索引，极大缩小体积 */
-      const idx = new Uint8Array(npix);
+      /* 5) 逐帧：只写入变化像素的包围盒（GIF disposal=1 保留上一帧） */
+      let prev32 = null;
       for (let f = 0; f < n; f++) {
-        const d = frames[f], prev = f > 0 ? frames[f - 1] : null;
-        for (let p = 0, q = 0; p < npix; p++, q += 4) {
-          const r = d[q], gg = d[q + 1], b = d[q + 2];
-          if (prev && r === prev[q] && gg === prev[q + 1] && b === prev[q + 2]) idx[p] = 255;
-          else idx[p] = lut[((r & 0xF8) << 7) | ((gg & 0xF8) << 2) | (b >> 3)];
+        const d = frames[f];
+        let cur32;
+        if (d.byteOffset % 4 === 0) cur32 = new Uint32Array(d.buffer, d.byteOffset, npix);
+        else { const tmp = new Uint8Array(npix * 4); tmp.set(d); cur32 = new Uint32Array(tmp.buffer); }
+        let x0 = 0, y0 = 0, bw = w, bh = h;
+        if (prev32) {
+          x0 = w; y0 = h; let x1 = -1, y1 = -1;
+          for (let y = 0; y < h; y++) {
+            const row = y * w;
+            let first = -1, last = -1;
+            for (let x = 0; x < w; x++) {
+              if (cur32[row + x] !== prev32[row + x]) { if (first < 0) first = x; last = x; }
+            }
+            if (first >= 0) {
+              if (first < x0) x0 = first;
+              if (last > x1) x1 = last;
+              if (y < y0) y0 = y;
+              if (y > y1) y1 = y;
+            }
+          }
+          if (x1 < 0) { x0 = 0; y0 = 0; bw = 1; bh = 1; }
+          else { bw = x1 - x0 + 1; bh = y1 - y0 + 1; }
+        }
+        const idx = new Uint8Array(bw * bh);
+        let q = 0;
+        for (let y = 0; y < bh; y++) {
+          const base = (y0 + y) * w + x0;
+          for (let x = 0; x < bw; x++) {
+            const v = cur32[base + x];
+            const r = v & 255, gg = (v >> 8) & 255, b = (v >> 16) & 255;
+            idx[q++] = lut[((r & 0xF8) << 7) | ((gg & 0xF8) << 2) | (b >> 3)];
+          }
         }
         byte(0x21); byte(0xF9); byte(0x04);
-        byte((1 << 2) | (f > 0 ? 0x01 : 0x00)); // disposal=1（保留上一帧）；首帧无透明
-        u16(delay); byte(255); byte(0);
-        byte(0x2C); u16(0); u16(0); u16(w); u16(h); byte(0);
+        byte(1 << 2); // disposal=1：保留上一帧；不透明
+        u16(delay); byte(0); byte(0);
+        byte(0x2C); u16(x0); u16(y0); u16(bw); u16(bh); byte(0);
         byte(8);
         lzw(idx);
+        prev32 = cur32;
         frames[f] = null;
-        if (onProgress) onProgress(0.15 + ((f + 1) / n) * 0.85);
+        if (onProgress) onProgress(0.12 + ((f + 1) / n) * 0.88);
       }
       byte(0x3B);
       return { bytes: buf.subarray(0, len), colors: pcount };
@@ -2881,7 +3221,7 @@
       const theme = this.theme;
       const inView = new Set(this.view);
       const queue = this.all.slice().sort((x, y) => (inView.has(y) ? 1 : 0) - (inView.has(x) ? 1 : 0));
-      const CONCURRENCY = 10;
+      const CONCURRENCY = 14; // 提高并发，50+ 人时头像更快铺满
       if (!this._imgCache) this._imgCache = new Map();
       const cache = this._imgCache;
       const proxied = () => null; // 第三方图片代理无 CORS 头且会拖慢加载，统一直连 pbs（其本身带 ACAO:*）
