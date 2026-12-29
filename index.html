@@ -964,8 +964,8 @@ body.pub-open{overflow:hidden}
       <div class="topn" id="topN" aria-label="展示人数"></div>
       <div class="ctrl">
         <label class="speed">倍速
-          <input id="speed" type="range" min="0" max="5" step="0.1" value="1" aria-label="旋转倍速（最高 5 倍）">
-          <output id="speedOut">1.0×</output>
+          <input id="speed" type="range" min="0" max="5" step="0.1" value="2" aria-label="旋转倍速（最高 5 倍）">
+          <output id="speedOut">2.0×</output>
         </label>
         <button class="btn primary" id="play" type="button">暂停</button>
         <button class="btn icon" id="zoomOut" type="button" aria-label="缩小" title="缩小">−</button>
@@ -1952,8 +1952,37 @@ body.pub-open{overflow:hidden}
       if (!this.skyCtx) return;
       const ctx = this.skyCtx;
       ctx.clearRect(0, 0, this.W, this.H);
+      const r = this.R * this.zoom;
+      let useGL = false;
+      try { useGL = this._ensureGL() && !this._glLost && !this._glFail; } catch (e) { useGL = false; }
+      if (useGL) {
+        // 背后的柔光 + 落地投影：球体本身由 WebGL 绘制，这里不再画旧的 2D 球
+        ctx.save();
+        const halo = ctx.createRadialGradient(this.cx, this.cy, r * 0.86, this.cx, this.cy, r * 1.42);
+        halo.addColorStop(0, this.theme.halo);
+        halo.addColorStop(0.35, this.theme.halo);
+        halo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 0.32;
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(this.cx, this.cy, r * 1.42, 0, TAU);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.translate(this.cx, this.cy + r * 0.90);
+        ctx.scale(1, 0.20);
+        const sh = ctx.createRadialGradient(0, 0, r * 0.45, 0, 0, r * 1.04);
+        sh.addColorStop(0, this.theme.shadow);
+        sh.addColorStop(0.55, this.theme.shadow);
+        sh.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sh;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.04, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
       if (!this._ball) this._ball = this._ballTexture();
-      const k = (this.R * this.zoom) / this._ball.r;
+      const k = r / this._ball.r;
       const size = this._ball.box * k;
       ctx.drawImage(this._ball.canvas, this.cx - size / 2, this.cy - size / 2, size, size);
     }
@@ -2140,9 +2169,11 @@ body.pub-open{overflow:hidden}
       const m10 = 2 * (x * y + z * w), m11 = 1 - 2 * (x * x + z * z), m12 = 2 * (y * z - x * w);
       const m20 = 2 * (x * z - y * w), m21 = 2 * (y * z + x * w), m22 = 1 - 2 * (x * x + y * y);
       gl.uniformMatrix3fv(uni.uRot, false, new Float32Array([m00, m10, m20, m01, m11, m21, m02, m12, m22]));
+      // 让透视后的球体轮廓半径正好等于 r：轮廓点 z=1/D，投影系数 = (D-1)/(D-z)，需把绘制半径放大 sqrt((D+1)/(D-1))
+      const Rg = r * Math.sqrt((D + 1) / (D - 1));
       gl.uniform2f(uni.uSize, bw, bh);
       gl.uniform2f(uni.uCenter, this.cx * dpr, this.cy * dpr);
-      gl.uniform1f(uni.uRadius, r * dpr);
+      gl.uniform1f(uni.uRadius, Rg * dpr);
       gl.uniform1f(uni.uPersp, D);
       gl.uniform3f(uni.uLight, -0.42, 0.62, 0.66);
       const th = this.theme;
@@ -2159,37 +2190,43 @@ body.pub-open{overflow:hidden}
         gl.enableVertexAttribArray(loc.nor); gl.vertexAttribPointer(loc.nor, 3, gl.FLOAT, false, 32, off + 12);
         gl.enableVertexAttribArray(loc.uv); gl.vertexAttribPointer(loc.uv, 2, gl.FLOAT, false, 32, off + 24);
       };
-      // 本体
+      // 球体本体（模型空间 → 四元数旋转）
       gl.uniform1f(uni.uMode, 0);
       bindAttr(this._glBodyBuf, 0);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._glBodyIdx);
       gl.drawElements(gl.TRIANGLES, this._glBodyI.length, gl.UNSIGNED_SHORT, 0);
 
-      // 头像曲面贴片
+      // 头像曲面贴片：在视图空间里生成，切线基以屏幕竖直方向对齐 → 头像永远正立、正对镜头
       const G = this._glG, V = this._glPatchVerts, per = V * 8;
       const items = [];
       const textures = [];
+      const patches = [];
       for (const p of this.view) {
         if (!p.sprite || !p.xyz) continue;
+        const vv = qRot(p.xyz, q);
+        if (vv[2] < -0.35) continue; // 完全在背面，省一点计算
         const tex = this._glTexFor(p.sprite[0]);
         if (!tex) return false;
         items.push(p);
         textures.push(tex);
+        patches.push(vv);
       }
       const buf = new Float32Array(Math.max(1, items.length) * per);
       for (let pi = 0; pi < items.length; pi++) {
         const p = items[pi];
+        const vv = patches[pi];
         const f = (this.opts.sizeMode === 'weight' && peak > 1) ? 0.80 + 0.34 * Math.sqrt((p.value - 1) / (peak - 1)) : 1;
         const sPx = r * base * f * this._introScale(p);
-        let u = p.xyz;
-        const ul = Math.hypot(u[0], u[1], u[2]) || 1;
-        u = [u[0] / ul, u[1] / ul, u[2] / ul];
-        const helper = Math.abs(u[1]) < 0.92 ? [0, 1, 0] : [1, 0, 0];
-        let e1 = [helper[1] * u[2] - helper[2] * u[1], helper[2] * u[0] - helper[0] * u[2], helper[0] * u[1] - helper[1] * u[0]];
-        const el = Math.hypot(e1[0], e1[1], e1[2]) || 1;
-        e1 = [e1[0] / el, e1[1] / el, e1[2] / el];
-        const e2 = [u[1] * e1[2] - u[2] * e1[1], u[2] * e1[0] - u[0] * e1[2], u[0] * e1[1] - u[1] * e1[0]];
-        const alpha = Math.atan(Math.max(0.00005, sPx / r));
+        // 竖直朝上的切线基：e2 为屏幕 up 在切平面的投影，e1 = e2 × v（向右）
+        const up = Math.abs(vv[1]) > 0.985 ? [0, 0, -1] : [0, 1, 0];
+        const vu = vv[0] * up[0] + vv[1] * up[1] + vv[2] * up[2];
+        let e2 = [up[0] - vv[0] * vu, up[1] - vv[1] * vu, up[2] - vv[2] * vu];
+        let l2 = Math.hypot(e2[0], e2[1], e2[2]) || 1;
+        e2 = [e2[0] / l2, e2[1] / l2, e2[2] / l2];
+        let e1 = [e2[1] * vv[2] - e2[2] * vv[1], e2[2] * vv[0] - e2[0] * vv[2], e2[0] * vv[1] - e2[1] * vv[0]];
+        const l1 = Math.hypot(e1[0], e1[1], e1[2]) || 1;
+        e1 = [e1[0] / l1, e1[1] / l1, e1[2] / l1];
+        const alpha = Math.atan(Math.max(0.00005, sPx / Rg));
         const tanA = Math.tan(alpha);
         let k = pi * per;
         for (let i = 0; i <= G; i++) {
@@ -2198,9 +2235,9 @@ body.pub-open{overflow:hidden}
           for (let j = 0; j <= G; j++) {
             const sv = j / G * 2 - 1;
             const ss = tanA * sv;
-            let dx = u[0] + ss * e1[0] + tt * e2[0];
-            let dy = u[1] + ss * e1[1] + tt * e2[1];
-            let dz = u[2] + ss * e1[2] + tt * e2[2];
+            let dx = vv[0] + ss * e1[0] + tt * e2[0];
+            let dy = vv[1] + ss * e1[1] + tt * e2[1];
+            let dz = vv[2] + ss * e1[2] + tt * e2[2];
             const dl = Math.hypot(dx, dy, dz) || 1;
             dx /= dl; dy /= dl; dz /= dl;
             buf[k++] = dx * 1.006; buf[k++] = dy * 1.006; buf[k++] = dz * 1.006;
@@ -2211,6 +2248,8 @@ body.pub-open{overflow:hidden}
       }
       if (items.length) {
         gl.uniform1f(uni.uMode, 1);
+        // 贴片顶点已在视图空间，旋转矩阵用单位阵
+        gl.uniformMatrix3fv(uni.uRot, false, new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]));
         gl.bindBuffer(gl.ARRAY_BUFFER, this._glDyn);
         gl.bufferData(gl.ARRAY_BUFFER, buf, gl.DYNAMIC_DRAW);
         gl.bindBuffer(gl.ARRAY_BUFFER, this._glDyn);
@@ -2242,7 +2281,7 @@ body.pub-open{overflow:hidden}
       this._drawOrbits(c, r);
 
       const n = this.view.length;
-      const base = Math.min(n < 3 ? 0.40 : 0.34, 1.34 / Math.sqrt(Math.max(4, n)));
+      const base = Math.min(n < 3 ? 0.43 : 0.37, 1.544 / Math.sqrt(n));
       const peak = this.view.reduce((m, p) => Math.max(m, p.value), 1);
       const sizeF = p => (this.opts.sizeMode === 'weight' && peak > 1 ? 0.80 + 0.34 * Math.sqrt((p.value - 1) / (peak - 1)) : 1);
       const D = 3.6;
@@ -2260,10 +2299,11 @@ body.pub-open{overflow:hidden}
           const v = qRot(p.xyz, q);
           const z = v[2];
           if (z <= 1 / D + 0.002) continue;
-          const pf = (D - 1) / (D - z);
+          const pfPos = Math.sqrt(D * D - 1) / (D - z);
+          const pfR = (D - 1) / (D - z);
           painted.push({
-            p, px: this.cx + r * v[0] * pf, py: this.cy - r * v[1] * pf, z,
-            radius: r * base * sizeF(p) * this._introScale(p) * pf,
+            p, px: this.cx + r * v[0] * pfPos, py: this.cy - r * v[1] * pfPos, z,
+            radius: r * base * sizeF(p) * this._introScale(p) * pfR,
             edge: 1, dx: 1, dy: 1, sh: 0
           });
         }
@@ -4918,7 +4958,7 @@ body.pub-open{overflow:hidden}
   function applySpeed() {
     if (videoBusy) return;
     var v = Number(speedEl.value) || 0;
-    ball.opts.sweep = 0.1 * v;
+    ball.opts.sweep = 0.5 * v; // 1× = 0.5 rad/s（约 12.6 秒一圈），5× = 2.5 rad/s（约 2.5 秒一圈）
     speedOut.textContent = v.toFixed(1) + '×';
   }
   speedEl.addEventListener('input', applySpeed);
