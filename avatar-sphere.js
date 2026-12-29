@@ -1199,7 +1199,7 @@
         }
         painted.sort((a, b) => a.z - b.z);
         this.painted = painted;
-        this._drawSphereLabels(c, painted);
+        if (!this._exportClean) this._drawSphereLabels(c, painted);
       } else {
         for (const p of this.view) {
           if (!p.sprite) continue;
@@ -1243,7 +1243,7 @@
         }
         this.painted = painted;
         this._shade(c, r);
-        this._drawSphereLabels(c, painted);
+        if (!this._exportClean) this._drawSphereLabels(c, painted);
       }
 
       // 悬停 / 选中的弹性放大（气泡浮起，带投影）
@@ -1770,14 +1770,11 @@
       this.dirty = true;
     }
     _pathRotation(t, n) {
-      if (n <= 3) {
-        // 1~3 个头像本来都在正面附近，轻轻摇摆即可
-        return qMul(qAxis(1, 0, 0, 0.1 * Math.sin(t)), qAxis(0, 1, 0, 0.25 * Math.sin(t)));
-      }
-      // “无死角”双轴翻滚：每个周期绕 Y 转一圈（2π）同时绕 X 翻滚两圈（4·2π = 两整圈）。
-      // 数值验证：8/14/24/50 个斐波那契布点在一个周期内最差的头像也能到达 z≥0.90（距正前方 25° 内），
-      // 每个头像都会转到镜头正前方一次，无死角。
-      return qMul(qAxis(1, 0, 0, 4 * t), qAxis(0, 1, 0, t));
+      // 与参考实现 labixinyi/x-interaction-sphere 的 pathRotation 完全一致：
+      // 偏航匀速转一圈；同时俯仰做两次 ±0.55 rad 的纬度摆动，把南北两极也带到正面可见区。
+      // 一整个周期 t∈[0,2π) 就是参考成片里的 16 秒循环；每个头像都会在正面停留约 35% 的周期（z>0）。
+      const pitch = n <= 3 ? 0.1 * Math.sin(t) : 0.55 * Math.sin(2 * t);
+      return qMul(qAxis(1, 0, 0, pitch), qAxis(0, 1, 0, n <= 3 ? 0.25 * Math.sin(t) : t));
     }
 
     /* ── 交互 ── */
@@ -2348,7 +2345,78 @@
       if (this.toast) { this.toast.textContent = this.labels.noCors; this.toast.hidden = false; }
       this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
     }
-    /* 录制视频：按当前缩放完整翻滚一圈（偏航 2π + 俯仰两整圈，首尾姿态相同，可循环；从标准姿态开始，所有头像都会经过正面）。
+    /* 成片方图：深空星野 + 行星辉光 + 轨道弧 + ORBIT/日期/人数总分角标，
+       球体按参考成片的比例（半径约为画幅 42%）居中。只用于导出的 GIF/视频帧，不影响页面外观。 */
+    _paintOrbitFrame(c, size) {
+      const cx = size / 2, cy = size / 2;
+      const R = size * (453 / 1080);
+      // 深空渐变
+      const bg = c.createRadialGradient(cx - R * 0.15, cy - R * 0.04, 0, cx, cy, Math.max(R * 1.78, size * 0.72));
+      bg.addColorStop(0, '#1a2245'); bg.addColorStop(0.46, '#101428'); bg.addColorStop(0.81, '#070914'); bg.addColorStop(1, '#060812');
+      c.fillStyle = bg; c.fillRect(0, 0, size, size);
+      // 固定种子星野（每帧一致，不闪烁）
+      let seed = 157;
+      const rand = () => { seed = (1664525 * seed + 1013904223) >>> 0; return seed / 4294967296; };
+      const f = clamp(size / 1350, 0.72, 1.55);
+      const stars = Math.min(1400, Math.floor(size * size / 1950));
+      for (let i = 0; i < stars; i++) {
+        const u = rand() * size, v = rand() * size, k = rand(), d = (0.36 + 0.85 * k * k) * f;
+        c.fillStyle = 'rgba(199,212,255,' + (0.07 + rand() * 0.52) + ')';
+        c.beginPath(); c.arc(u, v, d, 0, TAU); c.fill();
+        if (k > 0.98) { c.fillRect(u - 0.35 * f, v - d * 3, 0.7 * f, d * 6); c.fillRect(u - d * 3, v - 0.35 * f, d * 6, 0.7 * f); }
+      }
+      // 行星背后的冷色辉光
+      const glow = c.createRadialGradient(cx, cy, R * 0.86, cx, cy, R * 1.36);
+      glow.addColorStop(0, 'rgba(96,120,235,.34)'); glow.addColorStop(0.45, 'rgba(70,90,200,.14)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = glow; c.beginPath(); c.arc(cx, cy, R * 1.36, 0, TAU); c.fill();
+      // 两道淡淡的轨道弧（只在成片里做氛围，页面上没有）
+      c.save(); c.translate(cx, cy);
+      for (const o of [[1.36, 0.64, -0.43, '156,156,255'], [1.21, 0.83, 0.64, '130,168,255']]) {
+        c.save(); c.rotate(o[2]);
+        c.beginPath(); c.ellipse(0, 0, R * o[0], R * o[1], 0, 0, TAU);
+        c.strokeStyle = 'rgba(' + o[3] + ',.20)'; c.lineWidth = Math.max(0.65, R * 0.0021); c.stroke();
+        c.restore();
+      }
+      c.restore();
+      // 当前帧的球体（含头像与名字）按成片比例嵌入
+      const stageR = this.R * this.zoom;
+      if (stageR > 0) {
+        const side = Math.min(this.W, this.H, stageR * 2.38);
+        const k = R / stageR;
+        const dw = side * k;
+        const sx = Math.max(0, Math.min(this.W - side, this.cx - side / 2));
+        const sy = Math.max(0, Math.min(this.H - side, this.cy - side / 2));
+        const dpr = this.dpr || 1;
+        c.save();
+        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+        c.drawImage(this.canvas, sx * dpr, sy * dpr, side * dpr, side * dpr, cx - dw / 2, cy - dw / 2, dw, dw);
+        c.restore();
+      }
+      // 角标：ORBIT / 日期 / 互动星球 / 人数 · 总分（与参考成片同位置）
+      const u = size / 1080;
+      c.save();
+      c.textBaseline = 'alphabetic';
+      c.font = '500 ' + (24 * u).toFixed(1) + 'px "Avenir Next","PingFang SC","Microsoft YaHei",Arial,sans-serif';
+      c.textAlign = 'right'; c.fillStyle = '#c3c7de';
+      const d = new Date();
+      const ds = d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0');
+      c.fillText(ds, size - 50 * u, 65 * u);
+      c.textAlign = 'left';
+      c.font = '600 ' + (25 * u).toFixed(1) + 'px "Avenir Next","PingFang SC","Microsoft YaHei",Arial,sans-serif';
+      try { c.letterSpacing = (3 * u).toFixed(1) + 'px'; } catch (e) { /* 老浏览器忽略 */ }
+      c.fillStyle = '#eceafd'; c.fillText('ORBIT', 49 * u, 65 * u);
+      try { c.letterSpacing = '0px'; } catch (e) { /* 老浏览器忽略 */ }
+      c.font = '500 ' + (21 * u).toFixed(1) + 'px "Avenir Next","PingFang SC","Microsoft YaHei",Arial,sans-serif';
+      c.fillStyle = '#bec6e0';
+      c.fillText('互动星球', 50 * u, size - 50 * u);
+      c.textAlign = 'right';
+      const people = this.view.length;
+      const total = this.view.reduce(function (sum, p) { return sum + (p.value || 0); }, 0);
+      c.fillText(people + ' 人  ·  ' + this._fmtScore(total) + ' 分', size - 50 * u, size - 50 * u);
+      c.restore();
+    }
+
+    /* 录制视频：参考成片规格——1080×1080、30fps、默认 16 秒无死角一整圈（pathRotation 与参考实现一致），首尾姿态相同可循环。
        返回 Promise<Blob|null>。opts: { duration, fps, scale, bitsPerSecond, onProgress } */
     exportVideo(opts = {}) {
       if (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined') {
@@ -2360,18 +2428,22 @@
     async _encodeOrbit(opts) {
       if (this._recording || !this.W || !this.H) return null;
       const fps = opts.fps || 30;
-      const duration = opts.duration || clamp((TAU / Math.max(0.02, this.opts.sweep)) * 0.25, 5, 24);
+      const duration = opts.duration || 16; // 参考成片：16 秒一整圈循环
       const count = Math.max(2, Math.round(duration * fps));
       const scale = opts.scale || 2;
+      const square = this.opts.layoutMode === 'sphere';
       const q0 = this.orientation.slice(), zoom = this.zoom, prevRingSpin = this.ringSpin;
       const base = this._initial(this.view.length);
       const c = document.createElement('canvas');
-      c.width = Math.max(2, Math.round(this.W * scale / 2) * 2);
-      c.height = Math.max(2, Math.round(this.H * scale / 2) * 2);
+      // 星球视图输出参考成片同款 1080×1080 方形；圆环视图维持舞台比例
+      c.width = square ? 1080 : Math.max(2, Math.round(this.W * scale / 2) * 2);
+      c.height = square ? 1080 : Math.max(2, Math.round(this.H * scale / 2) * 2);
       const g = c.getContext('2d', { alpha: false });
       const frames = [];
       let failure, encoder;
+      const prevClean = this._exportClean;
       this._recording = true;
+      this._exportClean = true; // 成片不画名字/名次徽章等交互层（与参考 square() 的 render(interact=false) 一致）
       try {
         const config = { codec: 'vp8', width: c.width, height: c.height, framerate: fps,
           bitrate: opts.bitsPerSecond || 8e6, hardwareAcceleration: 'prefer-software' };
@@ -2390,10 +2462,15 @@
           else this.orientation = qMul(this._pathRotation(yaw, this.view.length), base);
           this.zoom = zoom;
           this._render();
-          g.fillStyle = this.theme.paper;
-          g.fillRect(0, 0, c.width, c.height);
-          g.drawImage(this.sky, 0, 0, c.width, c.height);
-          g.drawImage(this.canvas, 0, 0, c.width, c.height);
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          if (square) {
+            this._paintOrbitFrame(g, 1080);
+          } else {
+            g.fillStyle = this.theme.paper;
+            g.fillRect(0, 0, c.width, c.height);
+            g.drawImage(this.sky, 0, 0, c.width, c.height);
+            g.drawImage(this.canvas, 0, 0, c.width, c.height);
+          }
           const frame = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
           try { encoder.encode(frame, { keyFrame: i % keyInterval === 0 }); } finally { frame.close(); }
           if (i % 4 === 3) await new Promise(resolve => setTimeout(resolve, 0));
@@ -2409,6 +2486,7 @@
         this.zoom = zoom;
         this.ringSpin = prevRingSpin;
         this._recording = false;
+        this._exportClean = prevClean;
         this.dirty = true;
       }
     }
@@ -2457,11 +2535,12 @@
         }
         const fps = opts.fps || 30;
         const scale = opts.scale || 2;
-        const dur = opts.duration || clamp((TAU / Math.max(0.02, this.opts.sweep)) * 0.25, 5, 24);
+        const dur = opts.duration || 16; // 参考成片：16 秒一整圈循环
+        const square = this.opts.layoutMode === 'sphere';
         const w = this.W, h = this.H;
         const c = document.createElement('canvas');
-        c.width = Math.round(w * scale);
-        c.height = Math.round(h * scale);
+        c.width = square ? 1080 : Math.round(w * scale);
+        c.height = square ? 1080 : Math.round(h * scale);
         c.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1';
         document.body.appendChild(c);
         const g = c.getContext('2d');
@@ -2470,7 +2549,9 @@
         const zoom = this.zoom;
         const prevRingSpin = this.ringSpin;
         const prevRun = this.run;
+        const prevClean = this._exportClean;
         this._recording = true;
+        this._exportClean = true;
         this.focus = null;
         this.velocity = [0, 0];
 
@@ -2498,6 +2579,7 @@
         rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
         const finish = (ok) => {
           this._recording = false;
+          this._exportClean = prevClean;
           this.orientation = q0;
           this.zoom = zoom;
           this.ringSpin = prevRingSpin;
@@ -2512,10 +2594,15 @@
         rec.onerror = () => finish(false);
 
         const draw = () => {
-          g.fillStyle = this.theme.paper;
-          g.fillRect(0, 0, c.width, c.height);
-          g.drawImage(this.sky, 0, 0, c.width, c.height);
-          g.drawImage(this.canvas, 0, 0, c.width, c.height);
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          if (square) {
+            this._paintOrbitFrame(g, 1080);
+          } else {
+            g.fillStyle = this.theme.paper;
+            g.fillRect(0, 0, c.width, c.height);
+            g.drawImage(this.sky, 0, 0, c.width, c.height);
+            g.drawImage(this.canvas, 0, 0, c.width, c.height);
+          }
         };
 
         // 首帧（球体导出从标准姿态开始，保证整圈覆盖所有头像）
@@ -2549,15 +2636,15 @@
       });
     }
 
-    /* ── GIF 导出：无死角双轴翻滚一整圈（每个头像都会转到正面），纯前端编码，无外部依赖 ──
+    /* ── GIF 导出：默认 16 秒无死角一整圈（参考 pathRotation），纯前端编码，无外部依赖 ──
        返回 Promise<{ blob, width, height, frames, fps, duration, bytes, colors }>
        opts: { size, fps, duration, onProgress } */
     async exportGif(opts = {}) {
       if (this._recording || !this.W || !this.H) return null;
       if (this.opts.layoutMode === 'mosaic') throw new Error('拼图是静态海报，请选择导出图片');
       const size = Math.max(160, Math.min(720, Math.round(Number(opts.size) || 480)));
-      const fps = Math.max(6, Math.min(20, Math.round(Number(opts.fps) || 12)));
-      const duration = Math.max(1, Math.min(30, Number(opts.duration) || 6));
+      const fps = Math.max(6, Math.min(20, Math.round(Number(opts.fps) || 10)));
+      const duration = Math.max(1, Math.min(30, Number(opts.duration) || 16)); // 默认 16 秒一整圈，与参考成片一致
       const count = Math.max(2, Math.round(duration * fps));
       const delay = Math.max(2, Math.round(100 / fps));
       const onP = opts.onProgress || function () {};
@@ -2569,11 +2656,13 @@
       const q0 = this.orientation.slice(), zoom = this.zoom, prevRingSpin = this.ringSpin;
       const base = this._initial(this.view.length);
       const prevHot = this.hot, prevSel = this.selected, prevIntro = this.intro;
+      const prevClean = this._exportClean;
       const c = document.createElement('canvas');
       c.width = c.height = size;
       const g = c.getContext('2d', { willReadFrequently: true });
       const frames = [];
       this._recording = true;
+      this._exportClean = true;
       this.hot = null; this.selected = null; this.intro = 1;
       this.velocity = [0, 0]; this.focus = null;
       try {
@@ -2587,10 +2676,14 @@
           this._render();
           g.save();
           g.setTransform(1, 0, 0, 1, 0, 0);
-          g.fillStyle = this.theme.paper;
-          g.fillRect(0, 0, size, size);
-          g.drawImage(this.sky, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
-          g.drawImage(this.canvas, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
+          if (this.opts.layoutMode === 'sphere') {
+            this._paintOrbitFrame(g, size); // 与视频同一套 16 秒成片逻辑：深空星野 + ORBIT 角标 + 球体
+          } else {
+            g.fillStyle = this.theme.paper;
+            g.fillRect(0, 0, size, size);
+            g.drawImage(this.sky, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
+            g.drawImage(this.canvas, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
+          }
           g.restore();
           let px;
           try { px = g.getImageData(0, 0, size, size).data; }
@@ -2605,6 +2698,7 @@
         this.ringSpin = prevRingSpin;
         this.hot = prevHot; this.selected = prevSel; this.intro = prevIntro;
         this._recording = false;
+        this._exportClean = prevClean;
         this.dirty = true;
       }
       const result = this._gifEncode(frames, size, size, delay, function (p) { onP(0.45 + p * 0.55); });
