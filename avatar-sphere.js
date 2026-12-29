@@ -584,6 +584,9 @@
         } else if (now - this.lastMove > 85) {
           this.velocity = [0, 0];
           this.freeze = now + 1250;
+        } else {
+          // 松手时仍在快速滑动：保留惯性，但先冻结自动旋转 1.2s，避免马上被带走
+          this.freeze = Math.max(this.freeze || 0, now + 1200);
         }
       };
       c.addEventListener('pointerup', end);
@@ -834,20 +837,7 @@
       c.width = c.height = S;
       const g = c.getContext('2d');
       const x = S / 2, y = S / 2;
-      // 落影：压扁的径向渐变，只露出球体下方一圈
-      g.save();
-      g.translate(x, y + r * 0.84);
-      g.scale(1, 0.24);
-      const sh = g.createRadialGradient(0, 0, r * 0.55, 0, 0, r * 1.02);
-      sh.addColorStop(0, this.theme.shadow);
-      sh.addColorStop(0.55, this.theme.shadow);
-      sh.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = sh;
-      g.beginPath();
-      g.arc(0, 0, r * 1.02, 0, TAU);
-      g.fill();
-      g.restore();
-      // 球体
+      // 球体（不画外层落影）
       const ground = g.createRadialGradient(x - r * 0.30, y - r * 0.48, 0, x - r * 0.08, y - r * 0.16, r * 1.26);
       ground.addColorStop(0, this.theme.ballHi);
       ground.addColorStop(0.46, this.theme.ballMid);
@@ -881,32 +871,7 @@
       const r = this.R * this.zoom;
       let useGL = false;
       try { useGL = this._ensureGL() && !this._glLost && !this._glFail; } catch (e) { useGL = false; }
-      if (useGL) {
-        // 背后的柔光 + 落地投影：球体本身由 WebGL 绘制，这里不再画旧的 2D 球
-        ctx.save();
-        const halo = ctx.createRadialGradient(this.cx, this.cy, r * 0.86, this.cx, this.cy, r * 1.42);
-        halo.addColorStop(0, this.theme.halo);
-        halo.addColorStop(0.35, this.theme.halo);
-        halo.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = 0.32;
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(this.cx, this.cy, r * 1.42, 0, TAU);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.translate(this.cx, this.cy + r * 0.90);
-        ctx.scale(1, 0.20);
-        const sh = ctx.createRadialGradient(0, 0, r * 0.45, 0, 0, r * 1.04);
-        sh.addColorStop(0, this.theme.shadow);
-        sh.addColorStop(0.55, this.theme.shadow);
-        sh.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = sh;
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 1.04, 0, TAU);
-        ctx.fill();
-        ctx.restore();
-        return;
-      }
+      if (useGL) return; // 不要外层光晕、阴影或旧球体贴图：只保留 WebGL 球体本身
       if (!this._ball) this._ball = this._ballTexture();
       const k = r / this._ball.r;
       const size = this._ball.box * k;
@@ -1204,13 +1169,12 @@
       const q = this.orientation;
       const b = r * 1.42 + 60;
       c.clearRect(this.cx - b, this.cy - b, b * 2, b * 2);
-      this._drawOrbits(c, r);
 
       const n = this.view.length;
       const base = Math.min(n < 3 ? 0.43 : 0.37, 1.544 / Math.sqrt(n));
       const peak = this.view.reduce((m, p) => Math.max(m, p.value), 1);
       const sizeF = p => (this.opts.sizeMode === 'weight' && peak > 1 ? 0.80 + 0.34 * Math.sqrt((p.value - 1) / (peak - 1)) : 1);
-      const D = 3.6;
+      const D = 7.5; // 更接近参考实现的正交观感：球顶/球底头像也能完整可见，不被轮廓切成细条
 
       // 优先走 WebGL 真三维球面；不可用（无 WebGL / 画布被跨域污染）则回退 Canvas 2D
       let glOk = false;
