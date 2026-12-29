@@ -892,6 +892,46 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   .stage .as-card{left:10px;right:10px;bottom:10px;width:auto}
   .roster{padding:12px 12px 10px}
 }
+
+/* ── 发布到 X 弹窗 ── */
+body.pub-open{overflow:hidden}
+.pub-backdrop{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(24,19,12,.46);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.pub-backdrop[hidden]{display:none}
+.pub{width:min(840px,100%);max-height:92vh;overflow:auto;border-radius:24px;background:var(--surface);border:1px solid var(--line);box-shadow:0 30px 90px -24px rgba(0,0,0,.5);padding:20px 22px}
+.pub-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}
+.pub-head h2{margin:0;font-family:var(--serif);font-weight:600;font-size:22px;color:var(--ink);letter-spacing:.01em}
+.pub-sub{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.pub-close{margin-left:auto;flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--line2);background:var(--chip);cursor:pointer;font-size:18px;line-height:1;color:var(--ink2)}
+.pub-close:hover{border-color:var(--accent);color:var(--accent)}
+.pub-body{display:grid;grid-template-columns:minmax(200px,290px) 1fr;gap:18px;align-items:start}
+.pub-preview{display:flex;align-items:center;justify-content:center;min-height:240px;border-radius:16px;border:1px solid var(--line);background:var(--card-b);overflow:hidden;font-size:13px;color:var(--muted);padding:8px;text-align:center;line-height:1.6}
+.pub-preview img,.pub-preview video{max-width:100%;max-height:300px;display:block;border-radius:12px;box-shadow:0 8px 24px -12px rgba(var(--shadow-col),.45)}
+.pub-form{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pub-k{font-size:12px;letter-spacing:.08em;color:var(--faint)}
+.pub textarea{width:100%;min-height:96px;resize:vertical;border-radius:12px;border:1px solid var(--line2);background:var(--chip);color:var(--ink);padding:10px 12px;font-size:14px;line-height:1.6;font-family:var(--sans);outline:none;box-sizing:border-box}
+.pub textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(201,100,66,.13)}
+.pub-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.pub-meta #pubCount.is-over{color:#b3452f;font-weight:600}
+.pub-chips{display:flex;gap:6px;flex-wrap:wrap}
+.pub-chips button{height:24px;padding:0 9px;border-radius:999px;border:1px solid var(--line2);background:var(--chip);font-size:12px;color:var(--ink2);cursor:pointer}
+.pub-chips button:hover{border-color:var(--accent);color:var(--accent)}
+.pub-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+.pub-row .k{font-size:12px;letter-spacing:.08em;color:var(--faint)}
+.pub-gifopts{gap:10px}
+.pub-gifopts label{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.pub-gifopts select{height:28px;border-radius:999px;border:1px solid var(--line2);background:var(--chip);color:var(--ink2);padding:0 8px;font-size:13px}
+#pubFormat button:disabled{opacity:.35;cursor:not-allowed}
+.pub-info{margin:0;font-size:12px;color:var(--muted);min-height:18px;line-height:1.55}
+.pub-info.is-bad{color:#b3452f}
+.pub-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.pub-actions .btn{height:34px;padding:0 14px;font-size:14px}
+#pubSend{background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:600}
+#pubSend:hover{background:var(--accent);border-color:var(--accent)}
+#pubSend:disabled{opacity:.45;cursor:wait}
+.pub-hint{margin:2px 0 0;font-size:12.5px;color:var(--muted);line-height:1.65}
+.pub-hint.is-bad{color:#b3452f}
+.pub-hint a{color:var(--accent);text-decoration:underline}
+@media (max-width:700px){.pub-body{grid-template-columns:1fr}.pub{padding:16px}.pub-preview{min-height:160px}}
 </style>
 </head>
 <body data-palette="light">
@@ -924,7 +964,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       <div class="topn" id="topN" aria-label="展示人数"></div>
       <div class="ctrl">
         <label class="speed">倍速
-          <input id="speed" type="range" min="0" max="3" step="0.1" value="1" aria-label="旋转倍速">
+          <input id="speed" type="range" min="0" max="5" step="0.1" value="1" aria-label="旋转倍速（最高 5 倍）">
           <output id="speedOut">1.0×</output>
         </label>
         <button class="btn primary" id="play" type="button">暂停</button>
@@ -934,6 +974,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         <button class="btn" id="refresh" type="button" title="忽略缓存，重新抓取最新公开帖子">刷新</button>
         <button class="btn" id="download" type="button">下载图片</button>
         <button class="btn" id="downloadVideo" type="button">下载视频</button>
+        <button class="btn" id="downloadGif" type="button" title="完整旋转一圈的循环动图">下载 GIF</button>
       </div>
     </footer>
 
@@ -979,6 +1020,56 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     <div class="roster-grid" id="roster"></div>
   </section>
 </main>
+
+
+<!-- 发布到 X：编辑文案 + 选择媒体后发送 -->
+<div class="pub-backdrop" id="pubModal" hidden>
+  <div class="pub" role="dialog" aria-modal="true" aria-labelledby="pubTitle">
+    <header class="pub-head">
+      <div>
+        <h2 id="pubTitle">发布到 X</h2>
+        <p class="pub-sub">改好文案，选好格式，一键带到 X 发帖框</p>
+      </div>
+      <button type="button" class="pub-close" id="pubClose" aria-label="关闭发布面板">×</button>
+    </header>
+    <div class="pub-body">
+      <div class="pub-preview" id="pubPreview"><span>正在准备预览…</span></div>
+      <div class="pub-form">
+        <label class="pub-k" for="pubText">帖子文案（可直接编辑）</label>
+        <textarea id="pubText" rows="4" placeholder="写点发布文案…" aria-label="帖子文案"></textarea>
+        <div class="pub-meta">
+          <span id="pubCount">0/280</span>
+          <span class="pub-chips">
+            <button type="button" data-ins="mention">插入 @我</button>
+            <button type="button" data-ins="hashtag">#互动星球</button>
+            <button type="button" data-ins="link">插入链接</button>
+          </span>
+        </div>
+        <div class="pub-row">
+          <span class="k">媒体格式</span>
+          <div class="seg" id="pubFormat" role="group" aria-label="媒体格式">
+            <button type="button" data-fmt="gif" aria-pressed="true">GIF 动图</button>
+            <button type="button" data-fmt="video" aria-pressed="false">视频</button>
+            <button type="button" data-fmt="image" aria-pressed="false">图片</button>
+          </div>
+        </div>
+        <div class="pub-row pub-gifopts" id="pubGifOpts">
+          <label>尺寸 <select id="pubGifSize" aria-label="GIF 尺寸"><option value="360">360</option><option value="480" selected>480</option><option value="600">600</option></select></label>
+          <label>帧率 <select id="pubGifFps" aria-label="GIF 帧率"><option value="10">10</option><option value="12" selected>12</option><option value="15">15</option></select></label>
+          <label>时长 <select id="pubGifDur" aria-label="GIF 时长"><option value="4">4 秒</option><option value="6" selected>6 秒</option><option value="8">8 秒</option></select></label>
+          <button type="button" class="btn" id="pubGen" style="height:28px;padding:0 10px;font-size:12px">重新生成</button>
+        </div>
+        <p class="pub-info" id="pubInfo"></p>
+        <div class="pub-actions">
+          <button type="button" class="btn" id="pubSend">一键发到 X</button>
+          <button type="button" class="btn" id="pubDownload">下载媒体</button>
+          <button type="button" class="btn" id="pubCopy">只复制文案</button>
+        </div>
+        <p class="pub-hint" id="pubHint"></p>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script>
 /*!
@@ -3218,6 +3309,224 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       });
     }
 
+    /* ── GIF 导出：完整滚一圈（360°），纯前端编码，无外部依赖 ──
+       返回 Promise<{ blob, width, height, frames, fps, duration, bytes, colors }>
+       opts: { size, fps, duration, onProgress } */
+    async exportGif(opts = {}) {
+      if (this._recording || !this.W || !this.H) return null;
+      if (this.opts.layoutMode === 'mosaic') throw new Error('拼图是静态海报，请选择导出图片');
+      const size = Math.max(160, Math.min(720, Math.round(Number(opts.size) || 480)));
+      const fps = Math.max(6, Math.min(20, Math.round(Number(opts.fps) || 12)));
+      const duration = Math.max(1, Math.min(30, Number(opts.duration) || 6));
+      const count = Math.max(2, Math.round(duration * fps));
+      const delay = Math.max(2, Math.round(100 / fps));
+      const onP = opts.onProgress || function () {};
+      const W = this.W, H = this.H, dpr = this.dpr || 1;
+      // 以画面中心取最大正方形，去掉舞台两侧的空白，更适合 X 信息流
+      const side = Math.min(W, H);
+      const sx = Math.max(0, Math.min(W - side, this.cx - side / 2));
+      const sy = Math.max(0, Math.min(H - side, this.cy - side / 2));
+      const q0 = this.orientation.slice(), zoom = this.zoom, prevRingSpin = this.ringSpin;
+      const prevHot = this.hot, prevSel = this.selected, prevIntro = this.intro;
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      const frames = [];
+      this._recording = true;
+      this.hot = null; this.selected = null; this.intro = 1;
+      this.velocity = [0, 0]; this.focus = null;
+      try {
+        for (let i = 0; i < count; i++) {
+          if (this.destroyed) throw new Error('DESTROYED');
+          const t = i / count;
+          const yaw = TAU * t;
+          if (this.opts.layoutMode === 'rings') this.ringSpin = prevRingSpin + TAU * t;
+          else this.orientation = i === 0 ? q0 : qMul(qMul(qAxis(1, 0, 0, .55 * Math.sin(2 * yaw)), qAxis(0, 1, 0, yaw)), q0);
+          this.zoom = zoom;
+          this._render();
+          g.save();
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.fillStyle = this.theme.paper;
+          g.fillRect(0, 0, size, size);
+          g.drawImage(this.sky, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
+          g.drawImage(this.canvas, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
+          g.restore();
+          let px;
+          try { px = g.getImageData(0, 0, size, size).data; }
+          catch (e) { const te = new Error('TAINTED_CANVAS'); te.code = 'TAINTED'; throw te; }
+          frames.push(new Uint8Array(px.buffer, px.byteOffset, px.byteLength));
+          onP(((i + 1) / count) * 0.45);
+          if (i % 3 === 2) await new Promise(r => setTimeout(r, 0));
+        }
+      } finally {
+        this.orientation = q0;
+        this.zoom = zoom;
+        this.ringSpin = prevRingSpin;
+        this.hot = prevHot; this.selected = prevSel; this.intro = prevIntro;
+        this._recording = false;
+        this.dirty = true;
+      }
+      const result = this._gifEncode(frames, size, size, delay, function (p) { onP(0.45 + p * 0.55); });
+      return {
+        blob: new Blob([result.bytes], { type: 'image/gif' }),
+        width: size, height: size, frames: count,
+        fps: Math.round(1000 / delay) / 10, duration: count * delay / 100,
+        bytes: result.bytes.length, colors: result.colors
+      };
+    }
+
+    /* 真正的 GIF89a 编码器：中位切分调色板 + 5bit LUT 映射 + LZW + 帧间透明差分 */
+    _gifEncode(frames, w, h, delay, onProgress) {
+      const n = frames.length, npix = w * h;
+      /* 1) 采样：每帧均匀取 320 像素，拼成调色板样本 */
+      const SPF = 320;
+      const samples = new Array(n * SPF);
+      let si = 0;
+      for (let f = 0; f < n; f++) {
+        const d = frames[f];
+        for (let k = 0; k < SPF; k++) {
+          const idx = Math.floor((k + 0.5) * npix / SPF) * 4;
+          samples[si++] = (d[idx] << 16) | (d[idx + 1] << 8) | d[idx + 2];
+        }
+      }
+      /* 2) 中位切分到 255 色（索引 255 留给透明） */
+      const boxInfo = list => {
+        let r0 = 255, r1 = 0, g0 = 255, g1 = 0, b0 = 255, b1 = 0;
+        for (let i = 0; i < list.length; i++) {
+          const v = list[i], r = (v >> 16) & 255, gg = (v >> 8) & 255, b = v & 255;
+          if (r < r0) r0 = r; if (r > r1) r1 = r;
+          if (gg < g0) g0 = gg; if (gg > g1) g1 = gg;
+          if (b < b0) b0 = b; if (b > b1) b1 = b;
+        }
+        const dr = r1 - r0, dg = g1 - g0, db = b1 - b0;
+        return { dr: dr, dg: dg, db: db, span: Math.max(dr, dg, db), score: Math.max(dr, dg, db) * Math.sqrt(list.length + 1) };
+      };
+      let boxes = [samples];
+      while (boxes.length < 255) {
+        let bi = -1, best = null;
+        for (let i = 0; i < boxes.length; i++) {
+          if (boxes[i].length < 2) continue;
+          const inf = boxInfo(boxes[i]);
+          if (inf.span < 1) continue;
+          if (!best || inf.score > best.score) { best = inf; bi = i; }
+        }
+        if (bi < 0) break;
+        const list = boxes[bi];
+        const ch = best.dr >= best.dg && best.dr >= best.db ? 16 : (best.dg >= best.db ? 8 : 0);
+        const hist = new Uint32Array(256);
+        for (let i = 0; i < list.length; i++) hist[(list[i] >> ch) & 255]++;
+        const half = list.length >> 1;
+        let acc = 0, split = 0;
+        for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= half) { split = v; break; } }
+        const left = [], right = [];
+        for (let i = 0; i < list.length; i++) { if (((list[i] >> ch) & 255) <= split) left.push(list[i]); else right.push(list[i]); }
+        if (!left.length || !right.length) break;
+        boxes[bi] = left; boxes.push(right);
+      }
+      const pcount = boxes.length;
+      const palette = new Uint8Array(256 * 3);
+      for (let i = 0; i < pcount; i++) {
+        const list = boxes[i];
+        let r = 0, gg = 0, b = 0;
+        for (let k = 0; k < list.length; k++) { const v = list[k]; r += (v >> 16) & 255; gg += (v >> 8) & 255; b += v & 255; }
+        const m = list.length || 1;
+        palette[i * 3] = Math.round(r / m); palette[i * 3 + 1] = Math.round(gg / m); palette[i * 3 + 2] = Math.round(b / m);
+      }
+      /* 3) 5-5-5 查找表：32768 个格子预先找最近调色板色 */
+      const lut = new Uint8Array(32768);
+      for (let r = 0; r < 32; r++) {
+        const rr = (r << 3) | 4;
+        for (let gg = 0; gg < 32; gg++) {
+          const gv = (gg << 3) | 4;
+          for (let b = 0; b < 32; b++) {
+            const bv = (b << 3) | 4;
+            let best = 0, bd = 1e9;
+            for (let i = 0; i < pcount; i++) {
+              const dr = rr - palette[i * 3], dg = gv - palette[i * 3 + 1], db = bv - palette[i * 3 + 2];
+              const dd = dr * dr * 3 + dg * dg * 4 + db * db * 2;
+              if (dd < bd) { bd = dd; best = i; }
+            }
+            lut[(r << 10) | (gg << 5) | b] = best;
+          }
+        }
+      }
+      if (onProgress) onProgress(0.15);
+      /* 4) 字节流写出 */
+      let cap = 1 << 20, buf = new Uint8Array(cap), len = 0;
+      const need = extra => {
+        if (len + extra <= cap) return;
+        let nc = cap; while (nc < len + extra) nc *= 2;
+        const nb = new Uint8Array(nc); nb.set(buf.subarray(0, len)); buf = nb; cap = nc;
+      };
+      const byte = b => { if (len >= cap) need(1); buf[len++] = b & 255; };
+      const u16 = v => { byte(v & 255); byte((v >> 8) & 255); };
+      const str = s => { for (let i = 0; i < s.length; i++) byte(s.charCodeAt(i)); };
+      str('GIF89a');
+      u16(w); u16(h); byte(0xF7); byte(0); byte(0);
+      need(768); buf.set(palette, len); len += 768;
+      // NETSCAPE2.0 无限循环
+      byte(0x21); byte(0xFF); byte(0x0B); str('NETSCAPE2.0'); byte(3); byte(1); u16(0); byte(0);
+
+      const lzw = indices => {
+        const minCode = 8, clear = 1 << minCode, eoi = clear + 1;
+        let codeSize = minCode + 1, nextCode = eoi + 1;
+        let cur = 0, curBits = 0;
+        const sub = new Uint8Array(255); let subLen = 0;
+        const flushSub = () => { if (subLen) { byte(subLen); need(subLen); buf.set(sub.subarray(0, subLen), len); len += subLen; subLen = 0; } };
+        const putByte = b => { sub[subLen++] = b; if (subLen === 255) flushSub(); };
+        const emit = code => {
+          cur |= code << curBits; curBits += codeSize;
+          while (curBits >= 8) { putByte(cur & 255); cur >>= 8; curBits -= 8; }
+        };
+        emit(clear);
+        let dict = new Map();
+        let prefix = indices[0];
+        for (let i = 1; i < indices.length; i++) {
+          const c = indices[i];
+          const key = prefix * 256 + c;
+          const hit = dict.get(key);
+          if (hit !== undefined) { prefix = hit; continue; }
+          emit(prefix);
+          if (nextCode < 4096) {
+            dict.set(key, nextCode);
+            nextCode++;
+            if (nextCode === (1 << codeSize) && codeSize < 12) codeSize++;
+          } else {
+            emit(clear);
+            dict = new Map();
+            codeSize = minCode + 1; nextCode = eoi + 1;
+          }
+          prefix = c;
+        }
+        emit(prefix);
+        emit(eoi);
+        if (curBits > 0) putByte(cur & 255);
+        flushSub();
+        byte(0);
+      };
+
+      /* 5) 逐帧编码：与上一帧完全相同的像素写透明索引，极大缩小体积 */
+      const idx = new Uint8Array(npix);
+      for (let f = 0; f < n; f++) {
+        const d = frames[f], prev = f > 0 ? frames[f - 1] : null;
+        for (let p = 0, q = 0; p < npix; p++, q += 4) {
+          const r = d[q], gg = d[q + 1], b = d[q + 2];
+          if (prev && r === prev[q] && gg === prev[q + 1] && b === prev[q + 2]) idx[p] = 255;
+          else idx[p] = lut[((r & 0xF8) << 7) | ((gg & 0xF8) << 2) | (b >> 3)];
+        }
+        byte(0x21); byte(0xF9); byte(0x04);
+        byte((1 << 2) | (f > 0 ? 0x01 : 0x00)); // disposal=1（保留上一帧）；首帧无透明
+        u16(delay); byte(255); byte(0);
+        byte(0x2C); u16(0); u16(0); u16(w); u16(h); byte(0);
+        byte(8);
+        lzw(idx);
+        frames[f] = null;
+        if (onProgress) onProgress(0.15 + ((f + 1) / n) * 0.85);
+      }
+      byte(0x3B);
+      return { bytes: buf.subarray(0, len), colors: pcount };
+    }
+
     destroy() {
       this.destroyed = true;
       cancelAnimationFrame(this._raf);
@@ -4363,11 +4672,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
 
   if (postBtn) postBtn.addEventListener('click', function () {
     if (!current || videoBusy) return;
-    syncUrl();
-    var text = '我的 X 互动星球 @' + ((current.profile && current.profile.screen_name) || current.handle);
-    var intent = 'https://x.com/intent/post?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(location.href);
-    window.open(intent, '_blank', 'noopener');
-    say('已打开 X 发帖界面，由你决定是否发布；图片可先点「复制图片」再粘贴到帖子里');
+    openPublish();
   });
 
   $('download').addEventListener('click', function () {
@@ -4425,6 +4730,296 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     });
   });
 
+
+  /* ── GIF 下载：完整旋转 360° 的循环动图 ── */
+  $('downloadGif').addEventListener('click', function () {
+    if (videoBusy || loading || !current || !current.people.length) return;
+    if (prefs.view === 'mosaic') { say('拼图视图是静态海报，请使用「下载图片」导出', true); return; }
+    var btn = this;
+    videoBusy = true;
+    btn.disabled = true;
+    refreshBtn.disabled = true;
+    copyBtn.disabled = true;
+    postBtn.disabled = true;
+    var name = (current && current.handle ? current.handle : 'sphere') + '-orbit';
+    clearTimeout(progressHideTimer);
+    setProgress(1);
+    say('正在生成完整旋转 GIF（480×480 · 12fps · 6 秒，边转边编码）…');
+    ball.exportGif({
+      onProgress: function (t) { setProgress(t * 100); btn.textContent = '生成中 ' + Math.round(t * 100) + '%'; }
+    }).then(function (res) {
+      if (!res || !res.blob) throw new Error('EMPTY_GIF');
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(res.blob);
+      a.download = name + '.gif';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 8000);
+      say('已下载 ' + name + '.gif（' + (res.blob.size / 1048576).toFixed(2) + ' MB · ' + res.width + '×' + res.height + ' · ' + res.frames + ' 帧 · 完整旋转一圈，可循环）');
+    }).catch(function (err) {
+      var m = (err && err.code === 'TAINTED') || (err && err.name === 'SecurityError') ? '头像图片跨域受限，无法编码 GIF，请点「刷新」重试或用「下载视频」' : ((err && err.message) || err);
+      say('GIF 导出失败：' + m, true);
+    }).finally(function () {
+      clearTimeout(progressHideTimer);
+      progressHideTimer = setTimeout(hideProgress, 500);
+      videoBusy = false;
+      btn.disabled = false;
+      btn.textContent = '下载 GIF';
+      refreshBtn.disabled = false;
+      copyBtn.disabled = !current;
+      postBtn.disabled = !current;
+    });
+  });
+
+  /* ── 发布到 X：编辑文案 → 生成 GIF/视频/图片 → 系统分享 / 带到 X 发帖框 ── */
+  var PUB_LIMIT = 280, PUB_GIF_LIMIT = 15 * 1024 * 1024;
+  var PUB = { fmt: 'gif', blob: null, url: '', filename: 'orbit.gif', ready: false, busy: false, gen: 0, err: '', lastDefault: '', userPicked: false };
+  var pubModal = $('pubModal'), pubText = $('pubText'), pubCount = $('pubCount'), pubPreview = $('pubPreview'),
+      pubInfo = $('pubInfo'), pubHint = $('pubHint'), pubSend = $('pubSend'), pubDownload = $('pubDownload'),
+      pubCopy = $('pubCopy'), pubGen = $('pubGen'), pubFmtEl = $('pubFormat'), pubGifOpts = $('pubGifOpts'),
+      pubGifSize = $('pubGifSize'), pubGifFps = $('pubGifFps'), pubGifDur = $('pubGifDur');
+
+  function pubTid() { return (current && current.handle) ? current.handle : 'my-orbit'; }
+  function pubDefaultText() {
+    if (!current || !current.people || !current.people.length) return '';
+    var h = (current.profile && current.profile.screen_name) || current.handle;
+    var list = current.people.slice().sort(function (a, b) { return b.score - a.score; });
+    var total = list.reduce(function (s, p) { return s + p.score; }, 0);
+    var top = list[0];
+    return '我的 X 互动星球 · @' + h + '\n' + list.length + ' 位互动好友，互动总分 ' + total.toFixed(1) + (top ? '，最常互动的是 @' + top.handle : '') + '。\n你的互动圈里都有谁？👉 ' + location.href;
+  }
+  function pubWeightedLen(t) { return String(t).replace(/https?:\/\/\S+/g, 'xxxxxxxxxxxxxxxxxxxxxxx').length; }
+  function pubSyncCount() {
+    var w = pubWeightedLen(pubText.value || '');
+    pubCount.textContent = w + '/' + PUB_LIMIT + (w > PUB_LIMIT ? '（超出 ' + (w - PUB_LIMIT) + '）' : '');
+    pubCount.classList.toggle('is-over', w > PUB_LIMIT);
+    return w;
+  }
+  function pubSetInfo(text, bad) { PUB.err = bad ? text : ''; pubInfo.textContent = text || ''; pubInfo.classList.toggle('is-bad', !!bad); }
+  function pubSetHint(html, bad) { pubHint.innerHTML = html || ''; pubHint.classList.toggle('is-bad', !!bad); }
+  function pubUpdateOpts() {
+    if (!pubGifOpts) return;
+    pubGifOpts.style.display = PUB.fmt === 'gif' ? '' : 'none';
+    var staticView = prefs.view === 'mosaic';
+    Array.prototype.forEach.call(pubFmtEl.querySelectorAll('button'), function (b) {
+      var f = b.getAttribute('data-fmt');
+      b.setAttribute('aria-pressed', f === PUB.fmt ? 'true' : 'false');
+      b.disabled = staticView && f !== 'image';
+    });
+  }
+  function pubRelease() {
+    if (PUB.url) { try { URL.revokeObjectURL(PUB.url); } catch (e) {} }
+    PUB.url = ''; PUB.blob = null; PUB.ready = false;
+  }
+  function pubUpdateButtons() {
+    var dis = PUB.busy || !current;
+    pubSend.disabled = dis;
+    pubDownload.disabled = dis || !PUB.ready;
+    pubGen.disabled = PUB.busy || PUB.fmt !== 'gif';
+    pubCopy.disabled = !current;
+  }
+  function pubRenderPreview() {
+    pubPreview.innerHTML = '';
+    if (!PUB.url) { var n = document.createElement('span'); n.textContent = PUB.busy ? '正在生成预览…' : '选择格式后在这里预览'; pubPreview.appendChild(n); return; }
+    var el;
+    if (PUB.fmt === 'video') {
+      el = document.createElement('video');
+      el.muted = true; el.autoplay = true; el.loop = true; el.playsInline = true; el.controls = true;
+      el.src = PUB.url;
+    } else {
+      el = document.createElement('img');
+      el.alt = PUB.fmt === 'gif' ? '旋转 GIF 动图预览' : '互动星球图片预览';
+      el.src = PUB.url;
+    }
+    pubPreview.appendChild(el);
+  }
+  function pubFormatBytes(n) {
+    if (n >= 1048576) return (n / 1048576).toFixed(2) + ' MB';
+    return Math.max(1, Math.round(n / 1024)) + ' KB';
+  }
+  function pubGenerate() {
+    if (!current || PUB.busy) return Promise.resolve(false);
+    var token = ++PUB.gen;
+    PUB.busy = true; PUB.ready = false; PUB.err = '';
+    videoBusy = true;
+    pubRelease();
+    pubRenderPreview();
+    pubUpdateButtons();
+    pubSetHint('');
+    pubSetInfo(PUB.fmt === 'gif' ? '正在渲染并编码 GIF…' : '正在生成媒体…');
+    var job;
+    if (PUB.fmt === 'gif') {
+      job = ball.exportGif({
+        size: Number(pubGifSize.value) || 480,
+        fps: Number(pubGifFps.value) || 12,
+        duration: Number(pubGifDur.value) || 6,
+        onProgress: function (t) { if (token === PUB.gen) pubSetInfo('正在渲染并编码 GIF… ' + Math.round(t * 100) + '%'); }
+      }).then(function (res) {
+        PUB.filename = pubTid() + '-orbit.gif';
+        if (res.bytes > PUB_GIF_LIMIT) {
+          pubSetInfo('GIF · ' + res.width + '×' + res.height + ' · ' + res.frames + ' 帧 · ' + res.duration.toFixed(1) + ' 秒 · ' + pubFormatBytes(res.bytes) + ' · 超过 X 的 15 MB 上限，请把尺寸/帧率/时长调小后重新生成', true);
+        } else {
+          pubSetInfo('GIF 动图 · ' + res.width + '×' + res.height + ' · ' + res.frames + ' 帧 · ' + res.duration.toFixed(1) + ' 秒 · ' + pubFormatBytes(res.bytes) + ' · X 上限 15 MB');
+        }
+        return res.blob;
+      });
+    } else if (PUB.fmt === 'video') {
+      job = ball.exportVideo({
+        onProgress: function (t) { if (token === PUB.gen) pubSetInfo('正在录制旋转视频… ' + Math.round(t * 100) + '%'); }
+      }).then(function (blob) {
+        if (!blob) throw new Error('EMPTY_VIDEO');
+        var ext = blob.type.indexOf('mp4') > -1 ? '.mp4' : '.webm';
+        PUB.filename = pubTid() + '-orbit' + ext;
+        pubSetInfo('视频 · ' + ext.slice(1).toUpperCase() + ' · ' + pubFormatBytes(blob.size) + ' · 完整旋转一圈');
+        return blob;
+      });
+    } else {
+      job = ball.exportBlob({ scale: 2 }).then(function (blob) {
+        if (!blob) throw new Error('EMPTY_IMAGE');
+        PUB.filename = pubTid() + '-orbit.png';
+        pubSetInfo('图片 · PNG · ' + pubFormatBytes(blob.size) + ' · 当前画面静态海报');
+        return blob;
+      });
+    }
+    return job.then(function (blob) {
+      if (token !== PUB.gen) return false;
+      PUB.blob = blob;
+      PUB.url = URL.createObjectURL(blob);
+      PUB.ready = true;
+      pubRenderPreview();
+      pubUpdateButtons();
+      return true;
+    }).catch(function (err) {
+      if (token !== PUB.gen) return false;
+      var m = (err && err.code === 'TAINTED') || (err && err.name === 'SecurityError')
+        ? '头像图片跨域受限，无法编码；请点页面「刷新」重试，或改用图片 / 视频。'
+        : ((err && err.message) || String(err));
+      pubSetInfo('生成失败：' + m, true);
+      PUB.ready = false;
+      pubRenderPreview();
+      return false;
+    }).finally(function () {
+      if (token === PUB.gen) {
+        PUB.busy = false;
+        videoBusy = false;
+        pubUpdateButtons();
+      }
+    });
+  }
+  function openPublish() {
+    if (!current || !current.people || !current.people.length || !pubModal) return;
+    pubModal.hidden = false;
+    document.body.classList.add('pub-open');
+    if (prefs.view === 'mosaic') PUB.fmt = 'image';
+    else if (PUB.fmt === 'image' && !PUB.userPicked) PUB.fmt = 'gif';
+    var def = pubDefaultText();
+    if (!pubText.value || pubText.value === PUB.lastDefault) pubText.value = def;
+    PUB.lastDefault = def;
+    pubSyncCount();
+    pubUpdateOpts();
+    pubSetHint('改好文案就能发。GIF/视频/图片都在浏览器本地生成，不会上传到任何服务器。');
+    pubSetInfo('');
+    pubGenerate();
+    setTimeout(function () { try { pubText.focus(); } catch (e) {} }, 30);
+  }
+  function closePublish() {
+    if (!pubModal) return;
+    PUB.gen++;
+    if (PUB.busy) { PUB.busy = false; videoBusy = false; pubUpdateButtons(); }
+    PUB.ready = false;
+    pubRelease();
+    pubRenderPreview();
+    pubModal.hidden = true;
+    document.body.classList.remove('pub-open');
+  }
+  function pubDownloadNow() {
+    if (!PUB.url) return;
+    var a = document.createElement('a');
+    a.href = PUB.url; a.download = PUB.filename;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function pubCopyText() {
+    var text = pubText.value || '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { pubSetHint('文案已复制到剪贴板。'); return true; }, function () { pubSetHint('浏览器未允许自动复制，请手动全选文案复制。', true); return false; });
+    }
+    pubSetHint('当前环境不支持自动复制，请手动全选文案复制。', true);
+    return Promise.resolve(false);
+  }
+  function pubFallback(text, win) {
+    var copied = false;
+    var copyP = (navigator.clipboard && navigator.clipboard.writeText) ? navigator.clipboard.writeText(text).then(function () { copied = true; }, function () {}) : Promise.resolve();
+    copyP.then(function () {
+      try { pubDownloadNow(); } catch (e) {}
+      var intent = 'https://x.com/intent/post?text=' + encodeURIComponent(text);
+      var link = '<a href="' + intent.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener">打开 X 发帖页</a>';
+      if (win) { try { win.opener = null; win.location.href = intent; } catch (e) { try { win.location = intent; } catch (e2) {} } }
+      pubSetHint((copied ? '文案已复制 ✓ ' : '') + PUB.filename + ' 已开始下载 ✓ ' +
+        (win ? 'X 发帖页已打开：' : '请点这里 ' + link + '：') +
+        '粘贴文案 → 点「媒体/图片」选刚下载的 ' + PUB.filename + ' → 发布。<br>桌面浏览器不允许第三方网页直接把文件塞进 X 发帖框；手机浏览器支持系统分享，点「一键发到 X」可一步完成。', false);
+    });
+  }
+  function pubShareOrSend() {
+    if (!current || PUB.busy) return;
+    var w = pubSyncCount();
+    if (w > PUB_LIMIT) { pubSetHint('文案超出 X 的 280 字限制，请精简后再发。', true); pubText.focus(); return; }
+    var text = pubText.value.trim();
+    if (!text) { pubSetHint('先写点文案再发吧。', true); pubText.focus(); return; }
+    if (!PUB.ready || !PUB.blob) {
+      pubSetHint('媒体还没生成好：已重新开始生成，完成后再点「一键发到 X」。', true);
+      if (!PUB.busy) pubGenerate();
+      return;
+    }
+    var file;
+    try { file = new File([PUB.blob], PUB.filename, { type: PUB.blob.type }); } catch (e) { file = null; }
+    var canWebShare = !!(file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+    if (canWebShare) {
+      navigator.share({ files: [file], text: text }).then(function () {
+        pubSetHint('已调起系统分享面板 ✓ 选择 X 即可以图文/动图发帖。');
+      }).catch(function (err) {
+        if (err && err.name === 'AbortError') { pubSetHint('已取消分享。'); return; }
+        var win = null; try { win = window.open('', '_blank'); } catch (e) { win = null; }
+        pubFallback(text, win);
+      });
+      return;
+    }
+    var win = null;
+    try { win = window.open('', '_blank'); } catch (e) { win = null; }
+    pubFallback(text, win);
+  }
+  if (pubModal) {
+    $('pubClose').addEventListener('click', closePublish);
+    pubModal.addEventListener('click', function (e) { if (e.target === pubModal) closePublish(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pubModal.hidden) closePublish(); });
+    pubText.addEventListener('input', pubSyncCount);
+    pubFmtEl.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-fmt]') : null;
+      if (!b || b.disabled || PUB.busy) return;
+      var f = b.getAttribute('data-fmt');
+      if (f === PUB.fmt) return;
+      PUB.fmt = f; PUB.userPicked = true;
+      pubUpdateOpts();
+      pubGenerate();
+    });
+    Array.prototype.forEach.call(pubModal.querySelectorAll('.pub-chips button'), function (b) {
+      b.addEventListener('click', function () {
+        var kind = b.getAttribute('data-ins');
+        var ins = kind === 'mention' ? ('@' + ((current && ((current.profile && current.profile.screen_name) || current.handle)) || '')) : kind === 'hashtag' ? '#互动星球' : (' ' + location.href);
+        var st = pubText.selectionStart == null ? pubText.value.length : pubText.selectionStart;
+        var en = pubText.selectionEnd == null ? st : pubText.selectionEnd;
+        pubText.value = pubText.value.slice(0, st) + ins + pubText.value.slice(en);
+        try { pubText.selectionStart = pubText.selectionEnd = st + ins.length; } catch (err) {}
+        pubSyncCount();
+      });
+    });
+    [pubGifSize, pubGifFps, pubGifDur].forEach(function (el) { if (el) el.addEventListener('change', function () { if (!PUB.busy) pubGenerate(); }); });
+    if (pubGen) pubGen.addEventListener('click', function () { if (!PUB.busy) pubGenerate(); });
+    pubSend.addEventListener('click', pubShareOrSend);
+    pubDownload.addEventListener('click', pubDownloadNow);
+    pubCopy.addEventListener('click', pubCopyText);
+  }
+
   window.orbit = {
     load: load,
     refresh: function () { if (current && current.snapshot) return; load(lastQuery || input.value, { force: true }); },
@@ -4434,6 +5029,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     decodeSnapshot: decodeSnapshot,
     copyImage: function () { if (copyBtn) copyBtn.click(); },
     postToX: function () { if (postBtn) postBtn.click(); },
+    exportGif: function (opts) { return ball.exportGif(opts); },
+    publishState: function () { return { open: pubModal ? !pubModal.hidden : false, fmt: PUB.fmt, ready: PUB.ready, busy: PUB.busy, filename: PUB.filename, bytes: PUB.blob ? PUB.blob.size : 0, type: PUB.blob ? PUB.blob.type : '', info: pubInfo ? pubInfo.textContent : '', error: PUB.err }; },
     ball: ball,
     get current() { return current; },
     get prefs() { return prefs; },

@@ -2235,6 +2235,224 @@
       });
     }
 
+    /* ── GIF 导出：完整滚一圈（360°），纯前端编码，无外部依赖 ──
+       返回 Promise<{ blob, width, height, frames, fps, duration, bytes, colors }>
+       opts: { size, fps, duration, onProgress } */
+    async exportGif(opts = {}) {
+      if (this._recording || !this.W || !this.H) return null;
+      if (this.opts.layoutMode === 'mosaic') throw new Error('拼图是静态海报，请选择导出图片');
+      const size = Math.max(160, Math.min(720, Math.round(Number(opts.size) || 480)));
+      const fps = Math.max(6, Math.min(20, Math.round(Number(opts.fps) || 12)));
+      const duration = Math.max(1, Math.min(30, Number(opts.duration) || 6));
+      const count = Math.max(2, Math.round(duration * fps));
+      const delay = Math.max(2, Math.round(100 / fps));
+      const onP = opts.onProgress || function () {};
+      const W = this.W, H = this.H, dpr = this.dpr || 1;
+      // 以画面中心取最大正方形，去掉舞台两侧的空白，更适合 X 信息流
+      const side = Math.min(W, H);
+      const sx = Math.max(0, Math.min(W - side, this.cx - side / 2));
+      const sy = Math.max(0, Math.min(H - side, this.cy - side / 2));
+      const q0 = this.orientation.slice(), zoom = this.zoom, prevRingSpin = this.ringSpin;
+      const prevHot = this.hot, prevSel = this.selected, prevIntro = this.intro;
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      const frames = [];
+      this._recording = true;
+      this.hot = null; this.selected = null; this.intro = 1;
+      this.velocity = [0, 0]; this.focus = null;
+      try {
+        for (let i = 0; i < count; i++) {
+          if (this.destroyed) throw new Error('DESTROYED');
+          const t = i / count;
+          const yaw = TAU * t;
+          if (this.opts.layoutMode === 'rings') this.ringSpin = prevRingSpin + TAU * t;
+          else this.orientation = i === 0 ? q0 : qMul(qMul(qAxis(1, 0, 0, .55 * Math.sin(2 * yaw)), qAxis(0, 1, 0, yaw)), q0);
+          this.zoom = zoom;
+          this._render();
+          g.save();
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.fillStyle = this.theme.paper;
+          g.fillRect(0, 0, size, size);
+          g.drawImage(this.sky, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
+          g.drawImage(this.canvas, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
+          g.restore();
+          let px;
+          try { px = g.getImageData(0, 0, size, size).data; }
+          catch (e) { const te = new Error('TAINTED_CANVAS'); te.code = 'TAINTED'; throw te; }
+          frames.push(new Uint8Array(px.buffer, px.byteOffset, px.byteLength));
+          onP(((i + 1) / count) * 0.45);
+          if (i % 3 === 2) await new Promise(r => setTimeout(r, 0));
+        }
+      } finally {
+        this.orientation = q0;
+        this.zoom = zoom;
+        this.ringSpin = prevRingSpin;
+        this.hot = prevHot; this.selected = prevSel; this.intro = prevIntro;
+        this._recording = false;
+        this.dirty = true;
+      }
+      const result = this._gifEncode(frames, size, size, delay, function (p) { onP(0.45 + p * 0.55); });
+      return {
+        blob: new Blob([result.bytes], { type: 'image/gif' }),
+        width: size, height: size, frames: count,
+        fps: Math.round(1000 / delay) / 10, duration: count * delay / 100,
+        bytes: result.bytes.length, colors: result.colors
+      };
+    }
+
+    /* 真正的 GIF89a 编码器：中位切分调色板 + 5bit LUT 映射 + LZW + 帧间透明差分 */
+    _gifEncode(frames, w, h, delay, onProgress) {
+      const n = frames.length, npix = w * h;
+      /* 1) 采样：每帧均匀取 320 像素，拼成调色板样本 */
+      const SPF = 320;
+      const samples = new Array(n * SPF);
+      let si = 0;
+      for (let f = 0; f < n; f++) {
+        const d = frames[f];
+        for (let k = 0; k < SPF; k++) {
+          const idx = Math.floor((k + 0.5) * npix / SPF) * 4;
+          samples[si++] = (d[idx] << 16) | (d[idx + 1] << 8) | d[idx + 2];
+        }
+      }
+      /* 2) 中位切分到 255 色（索引 255 留给透明） */
+      const boxInfo = list => {
+        let r0 = 255, r1 = 0, g0 = 255, g1 = 0, b0 = 255, b1 = 0;
+        for (let i = 0; i < list.length; i++) {
+          const v = list[i], r = (v >> 16) & 255, gg = (v >> 8) & 255, b = v & 255;
+          if (r < r0) r0 = r; if (r > r1) r1 = r;
+          if (gg < g0) g0 = gg; if (gg > g1) g1 = gg;
+          if (b < b0) b0 = b; if (b > b1) b1 = b;
+        }
+        const dr = r1 - r0, dg = g1 - g0, db = b1 - b0;
+        return { dr: dr, dg: dg, db: db, span: Math.max(dr, dg, db), score: Math.max(dr, dg, db) * Math.sqrt(list.length + 1) };
+      };
+      let boxes = [samples];
+      while (boxes.length < 255) {
+        let bi = -1, best = null;
+        for (let i = 0; i < boxes.length; i++) {
+          if (boxes[i].length < 2) continue;
+          const inf = boxInfo(boxes[i]);
+          if (inf.span < 1) continue;
+          if (!best || inf.score > best.score) { best = inf; bi = i; }
+        }
+        if (bi < 0) break;
+        const list = boxes[bi];
+        const ch = best.dr >= best.dg && best.dr >= best.db ? 16 : (best.dg >= best.db ? 8 : 0);
+        const hist = new Uint32Array(256);
+        for (let i = 0; i < list.length; i++) hist[(list[i] >> ch) & 255]++;
+        const half = list.length >> 1;
+        let acc = 0, split = 0;
+        for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= half) { split = v; break; } }
+        const left = [], right = [];
+        for (let i = 0; i < list.length; i++) { if (((list[i] >> ch) & 255) <= split) left.push(list[i]); else right.push(list[i]); }
+        if (!left.length || !right.length) break;
+        boxes[bi] = left; boxes.push(right);
+      }
+      const pcount = boxes.length;
+      const palette = new Uint8Array(256 * 3);
+      for (let i = 0; i < pcount; i++) {
+        const list = boxes[i];
+        let r = 0, gg = 0, b = 0;
+        for (let k = 0; k < list.length; k++) { const v = list[k]; r += (v >> 16) & 255; gg += (v >> 8) & 255; b += v & 255; }
+        const m = list.length || 1;
+        palette[i * 3] = Math.round(r / m); palette[i * 3 + 1] = Math.round(gg / m); palette[i * 3 + 2] = Math.round(b / m);
+      }
+      /* 3) 5-5-5 查找表：32768 个格子预先找最近调色板色 */
+      const lut = new Uint8Array(32768);
+      for (let r = 0; r < 32; r++) {
+        const rr = (r << 3) | 4;
+        for (let gg = 0; gg < 32; gg++) {
+          const gv = (gg << 3) | 4;
+          for (let b = 0; b < 32; b++) {
+            const bv = (b << 3) | 4;
+            let best = 0, bd = 1e9;
+            for (let i = 0; i < pcount; i++) {
+              const dr = rr - palette[i * 3], dg = gv - palette[i * 3 + 1], db = bv - palette[i * 3 + 2];
+              const dd = dr * dr * 3 + dg * dg * 4 + db * db * 2;
+              if (dd < bd) { bd = dd; best = i; }
+            }
+            lut[(r << 10) | (gg << 5) | b] = best;
+          }
+        }
+      }
+      if (onProgress) onProgress(0.15);
+      /* 4) 字节流写出 */
+      let cap = 1 << 20, buf = new Uint8Array(cap), len = 0;
+      const need = extra => {
+        if (len + extra <= cap) return;
+        let nc = cap; while (nc < len + extra) nc *= 2;
+        const nb = new Uint8Array(nc); nb.set(buf.subarray(0, len)); buf = nb; cap = nc;
+      };
+      const byte = b => { if (len >= cap) need(1); buf[len++] = b & 255; };
+      const u16 = v => { byte(v & 255); byte((v >> 8) & 255); };
+      const str = s => { for (let i = 0; i < s.length; i++) byte(s.charCodeAt(i)); };
+      str('GIF89a');
+      u16(w); u16(h); byte(0xF7); byte(0); byte(0);
+      need(768); buf.set(palette, len); len += 768;
+      // NETSCAPE2.0 无限循环
+      byte(0x21); byte(0xFF); byte(0x0B); str('NETSCAPE2.0'); byte(3); byte(1); u16(0); byte(0);
+
+      const lzw = indices => {
+        const minCode = 8, clear = 1 << minCode, eoi = clear + 1;
+        let codeSize = minCode + 1, nextCode = eoi + 1;
+        let cur = 0, curBits = 0;
+        const sub = new Uint8Array(255); let subLen = 0;
+        const flushSub = () => { if (subLen) { byte(subLen); need(subLen); buf.set(sub.subarray(0, subLen), len); len += subLen; subLen = 0; } };
+        const putByte = b => { sub[subLen++] = b; if (subLen === 255) flushSub(); };
+        const emit = code => {
+          cur |= code << curBits; curBits += codeSize;
+          while (curBits >= 8) { putByte(cur & 255); cur >>= 8; curBits -= 8; }
+        };
+        emit(clear);
+        let dict = new Map();
+        let prefix = indices[0];
+        for (let i = 1; i < indices.length; i++) {
+          const c = indices[i];
+          const key = prefix * 256 + c;
+          const hit = dict.get(key);
+          if (hit !== undefined) { prefix = hit; continue; }
+          emit(prefix);
+          if (nextCode < 4096) {
+            dict.set(key, nextCode);
+            nextCode++;
+            if (nextCode === (1 << codeSize) && codeSize < 12) codeSize++;
+          } else {
+            emit(clear);
+            dict = new Map();
+            codeSize = minCode + 1; nextCode = eoi + 1;
+          }
+          prefix = c;
+        }
+        emit(prefix);
+        emit(eoi);
+        if (curBits > 0) putByte(cur & 255);
+        flushSub();
+        byte(0);
+      };
+
+      /* 5) 逐帧编码：与上一帧完全相同的像素写透明索引，极大缩小体积 */
+      const idx = new Uint8Array(npix);
+      for (let f = 0; f < n; f++) {
+        const d = frames[f], prev = f > 0 ? frames[f - 1] : null;
+        for (let p = 0, q = 0; p < npix; p++, q += 4) {
+          const r = d[q], gg = d[q + 1], b = d[q + 2];
+          if (prev && r === prev[q] && gg === prev[q + 1] && b === prev[q + 2]) idx[p] = 255;
+          else idx[p] = lut[((r & 0xF8) << 7) | ((gg & 0xF8) << 2) | (b >> 3)];
+        }
+        byte(0x21); byte(0xF9); byte(0x04);
+        byte((1 << 2) | (f > 0 ? 0x01 : 0x00)); // disposal=1（保留上一帧）；首帧无透明
+        u16(delay); byte(255); byte(0);
+        byte(0x2C); u16(0); u16(0); u16(w); u16(h); byte(0);
+        byte(8);
+        lzw(idx);
+        frames[f] = null;
+        if (onProgress) onProgress(0.15 + ((f + 1) / n) * 0.85);
+      }
+      byte(0x3B);
+      return { bytes: buf.subarray(0, len), colors: pcount };
+    }
+
     destroy() {
       this.destroyed = true;
       cancelAnimationFrame(this._raf);
