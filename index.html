@@ -1967,6 +1967,21 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       s = String(s || '');
       return s.length > max ? s.slice(0, max - 1) + '…' : s;
     }
+
+    _fitName(s, maxW, fs) {
+      s = String(s || '');
+      const mc = document.createElement('canvas').getContext('2d');
+      mc.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      if (mc.measureText(s).width <= maxW) return s;
+      const chars = Array.from(s);
+      let lo = 1, hi = chars.length;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (mc.measureText(chars.slice(0, mid).join('') + '…').width <= maxW) lo = mid;
+        else hi = mid - 1;
+      }
+      return chars.slice(0, Math.max(1, lo)).join('') + '…';
+    }
     _fmtScore(v) {
       v = Number(v) || 0;
       return Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1);
@@ -2059,9 +2074,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       c.save();
       c.fillStyle = theme.paper;
       c.fillRect(0, 0, w, h);
-      // 中心柔光
       const glow = c.createRadialGradient(cx, cy, 0, cx, cy, Math.min(w, h) * 0.62);
-      glow.addColorStop(0, theme.dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.75)');
+      glow.addColorStop(0, theme.dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.78)');
       glow.addColorStop(1, 'rgba(255,255,255,0)');
       c.fillStyle = glow;
       c.fillRect(0, 0, w, h);
@@ -2070,8 +2084,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       const n = items.length;
       const caps = this._ringCaps(n);
       const A = Math.min(w, h) * 0.46 * clamp(this.zoom, 0.5, 1.55);
-      const fracs = caps.length === 1 ? [0.70] : caps.length === 2 ? [0.42, 0.78] : [0.34, 0.62, 0.92];
-      const ringScale = [1, 0.86, 0.74];
+      const fracs = caps.length === 1 ? [0.66] : caps.length === 2 ? [0.42, 0.80] : [0.30, 0.55, 0.80];
       const ranks = this._rankMap();
       const rings = [];
       let cursor = 0;
@@ -2080,12 +2093,11 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         const list = items.slice(cursor, cursor + cap);
         cursor += cap;
         const rr = A * fracs[idx];
-        const spacing = 2 * Math.PI * rr / Math.max(1, list.length);
-        const scale = ringScale[Math.min(idx, ringScale.length - 1)];
-        const own = Math.min(spacing * 0.42, rr * 0.30);
-        const size = Math.min(own, prevSize * scale);
+        const spacing = 2 * Math.PI * rr / Math.max(1, list.length || 1);
+        const own = Math.min(spacing * 0.36, rr * 0.24, A * 0.16);
+        const size = prevSize === Infinity ? own : Math.min(own, prevSize * 1.02);
         prevSize = size;
-        rings.push({ idx, rr, list, size });
+        rings.push({ idx, rr, list, size, spacing });
       });
 
       // 轨道圆环
@@ -2101,8 +2113,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
 
       // 中心：你
       const inner = rings[0];
-      const ownerR = Math.min(A * 0.155, Math.max(18, inner ? inner.rr - inner.size - 8 : A * 0.3));
-      if (this.ownerSprite) {
+      const ownerR = Math.min(A * 0.16, Math.max(18, inner ? inner.rr - inner.size - 12 : A * 0.3));
+      if (this.ownerSprite && this.ownerSprite[0]) {
         c.save();
         c.beginPath();
         c.arc(cx, cy, ownerR + 3, 0, TAU);
@@ -2112,18 +2124,10 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         c.arc(cx, cy, ownerR + 1.5, 0, TAU);
         c.fillStyle = theme.paper;
         c.fill();
-        c.drawImage(this.ownerSprite[0], cx - ownerR, cy - ownerR, ownerR * 2, ownerR * 2);
-        // “你”角标
-        const pr = Math.max(10, ownerR * 0.36);
         c.beginPath();
-        c.arc(cx, cy + ownerR * 0.86, pr, 0, TAU);
-        c.fillStyle = theme.accent;
-        c.fill();
-        c.fillStyle = '#fffaf2';
-        c.font = '600 ' + (pr * 1.05).toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText('你', cx, cy + ownerR * 0.86 + pr * 0.05);
+        c.arc(cx, cy, ownerR, 0, TAU);
+        c.clip();
+        c.drawImage(this.ownerSprite[0], cx - ownerR, cy - ownerR, ownerR * 2, ownerR * 2);
         c.restore();
       } else {
         c.save();
@@ -2131,11 +2135,27 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         c.arc(cx, cy, ownerR, 0, TAU);
         c.fillStyle = theme.accent;
         c.fill();
+        c.restore();
+      }
+      if (this.ownerSprite) {
+        const pr = Math.max(10, Math.min(13, ownerR * 0.28));
+        const by = cy + ownerR + pr + 6;
+        c.save();
+        c.beginPath();
+        c.arc(cx, by, pr, 0, TAU);
+        c.fillStyle = theme.accent;
+        c.shadowColor = 'rgba(50,35,15,.28)';
+        c.shadowBlur = 10;
+        c.shadowOffsetY = 2;
+        c.fill();
+        c.shadowColor = 'transparent';
+        c.shadowBlur = 0;
+        c.shadowOffsetY = 0;
         c.fillStyle = '#fffaf2';
-        c.font = '600 ' + (ownerR * 0.8).toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
+        c.font = '600 ' + (pr * 1.02).toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.fillText('你', cx, cy);
+        c.fillText('你', cx, by + pr * 0.06);
         c.restore();
       }
 
@@ -2155,10 +2175,9 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
           const rank = ranks.get(p) || 0;
           const gold = this.opts.showRank && rank >= 1 && rank <= 3;
           painted.push({ p, px, py, z: 1, radius: s, edge: 1, dx: 1, dy: 1, sh: 0, rank, gold });
-          labels.push({ p, px, py, s, rank, gold });
+          labels.push({ p, px, py, s, rank, gold, ang, spacing: ring.spacing });
         });
       }
-      // 悬停/选中者最后画、放大
       painted.sort((a, b) => (a.p === this.hot || a.p === this.selected ? 1 : 0) - (b.p === this.hot || b.p === this.selected ? 1 : 0));
       for (const o of painted) {
         const { p, px, py, rank, gold } = o;
@@ -2170,16 +2189,15 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
           c.shadowBlur = 18;
           c.shadowOffsetY = 5;
         }
-        // 外圈描边
         c.beginPath();
-        c.arc(px, py, s + (gold ? Math.max(2, s * 0.09) : Math.max(1.5, s * 0.045)), 0, TAU);
+        c.arc(px, py, s + (gold ? Math.max(2.5, s * 0.11) : Math.max(1.5, s * 0.05)), 0, TAU);
         c.fillStyle = gold ? '#e0aa4b' : (this.groupColor.get(p.group) || theme.accent);
         c.fill();
         c.shadowColor = 'transparent';
         c.shadowBlur = 0;
         c.shadowOffsetY = 0;
         c.beginPath();
-        c.arc(px, py, s + 1, 0, TAU);
+        c.arc(px, py, s + 1.2, 0, TAU);
         c.fillStyle = theme.paper;
         c.fill();
         c.beginPath();
@@ -2188,39 +2206,58 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         c.drawImage(p.sprite[0], px - s, py - s, s * 2, s * 2);
         c.restore();
         if (gold) {
-          this._drawRankBadge(c, px + s * 0.7, py - s * 0.7, Math.max(9, s * 0.4), rank, 1);
+          this._drawRankBadge(c, px + s * 0.72, py - s * 0.72, Math.max(8, s * 0.36), rank, 1);
         }
       }
-      // 名字 / 分数
-      c.save();
-      c.textAlign = 'center';
-      c.textBaseline = 'top';
-      c.lineJoin = 'round';
-      for (const l of labels) {
-        let y = l.py + l.s + Math.max(3, l.s * 0.14);
-        if (this.opts.showLabels) {
-          const fs = 13;
-          const label = this._shortName(l.p.name || l.p.handle || '', 9);
-          c.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
-          c.strokeStyle = theme.paper;
-          c.lineWidth = Math.max(2.5, fs * 0.36);
-          c.strokeText(label, l.px, y);
-          c.fillStyle = theme.dark ? '#f5efe0' : '#2b2417';
-          c.fillText(label, l.px, y);
-          y += fs + 1;
+      // 名字 / 分数：按头像所在方向向外放，避免压住内圈或相邻头像
+      if (this.opts.showLabels || this.opts.showCounts) {
+        const dense = rings.length >= 3;
+        const fsName = dense ? 11 : Math.max(12, Math.min(13.5, A * 0.044));
+        const fsScore = dense ? 10 : Math.max(11, Math.min(12.5, A * 0.04));
+        const lh = fsName + 2.5;
+        const total = this.opts.showLabels ? (this.opts.showCounts ? lh + fsScore + 1.5 : lh) : fsScore + 1;
+        c.save();
+        c.lineJoin = 'round';
+        for (const l of labels) {
+          const ux = Math.cos(l.ang), uy = Math.sin(l.ang);
+          const s = l.s;
+          const gap = dense ? 2 : Math.max(4, s * 0.14);
+          let ax, ay, align;
+          if (uy < -0.5) {
+            ax = l.px; ay = l.py - s - gap - total / 2; align = 'center';
+          } else if (uy > 0.5) {
+            ax = l.px; ay = l.py + s + gap + total / 2; align = 'center';
+          } else if (ux >= 0) {
+            ax = l.px + s + gap + 2; ay = l.py; align = 'left';
+          } else {
+            ax = l.px - s - gap - 2; ay = l.py; align = 'right';
+          }
+          const maxW = Math.max(42, l.spacing * 0.94);
+          let ty = ay - total / 2;
+          c.textAlign = align;
+          c.textBaseline = 'middle';
+          if (this.opts.showLabels) {
+            const label = this._fitName(l.p.name || l.p.handle || '', maxW, fsName);
+            c.font = '600 ' + fsName.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+            c.strokeStyle = theme.paper;
+            c.lineWidth = Math.max(2.5, fsName * 0.36);
+            c.strokeText(label, ax, ty + fsName / 2);
+            c.fillStyle = theme.dark ? '#f5efe0' : '#2b2417';
+            c.fillText(label, ax, ty + fsName / 2);
+            ty += lh;
+          }
+          if (this.opts.showCounts) {
+            const txt = this._fmtScore(l.p.value) + ' 分';
+            c.font = '600 ' + fsScore.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+            c.strokeStyle = theme.paper;
+            c.lineWidth = Math.max(2, fsScore * 0.36);
+            c.strokeText(txt, ax, ty + fsScore / 2);
+            c.fillStyle = theme.accent;
+            c.fillText(txt, ax, ty + fsScore / 2);
+          }
         }
-        if (this.opts.showCounts) {
-          const fs2 = 12;
-          const txt = this._fmtScore(l.p.value) + ' 分';
-          c.font = '600 ' + fs2.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
-          c.strokeStyle = theme.paper;
-          c.lineWidth = Math.max(2, fs2 * 0.36);
-          c.strokeText(txt, l.px, y);
-          c.fillStyle = theme.accent;
-          c.fillText(txt, l.px, y);
-        }
+        c.restore();
       }
-      c.restore();
       // 涟漪
       for (let i = this.ripples.length - 1; i >= 0; i--) {
         const rp = this.ripples[i];
@@ -2680,41 +2717,54 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       g.save();
       g.fillStyle = theme.paper;
       g.fillRect(0, 0, w, h);
-      const glow = g.createRadialGradient(w * 0.5, h * 0.14, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
-      glow.addColorStop(0, theme.dark ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.6)');
+      const glow = g.createRadialGradient(w * 0.5, h * 0.12, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.8);
+      glow.addColorStop(0, theme.dark ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.62)');
       glow.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = glow;
       g.fillRect(0, 0, w, h);
-      const pad = Math.round(Math.min(w, h) * (o.pad == null ? 0.05 : o.pad));
+      const pad = Math.round(Math.min(w, h) * (o.pad == null ? 0.055 : o.pad));
       const showLabels = o.labels !== false;
       const showCounts = o.counts !== false;
       let top = pad;
       const owner = this.opts.owner;
       if (owner && o.header !== false) {
-        const hs = Math.max(14, Math.round(Math.min(w, h) * 0.04));
+        const hs = Math.max(15, Math.round(Math.min(w, h) * 0.038));
         g.fillStyle = theme.ink;
         g.textAlign = 'left';
         g.textBaseline = 'top';
         g.font = '600 ' + hs + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
         g.fillText('@' + (owner.handle || '') + ' 的互动拼图', pad, top);
+        g.fillStyle = theme.dark ? 'rgba(245,239,224,.6)' : 'rgba(43,36,23,.55)';
+        g.font = '500 ' + Math.max(11, Math.round(hs * 0.54)) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        g.fillText('按互动分从高到低', pad, top + hs + Math.max(3, hs * 0.14));
         g.textAlign = 'right';
+        g.textBaseline = 'top';
         g.fillStyle = theme.accent;
-        g.font = '600 ' + Math.max(12, Math.round(hs * 0.78)) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
-        g.fillText(items.length + ' 人', w - pad, top + hs * 0.2);
-        top += Math.round(hs * 1.85);
+        g.font = '600 ' + Math.max(13, Math.round(hs * 0.72)) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        g.fillText(items.length + ' 人', w - pad, top + hs * 0.22);
+        top += Math.round(hs * 2.2);
       }
       const n = items.length;
       if (!n) { g.restore(); return []; }
-      const cols = Math.max(1, Math.min(n, o.cols || Math.ceil(Math.sqrt(n * (w / h) * 1.1))));
-      const rows = Math.ceil(n / cols);
       const gap = Math.round(Math.min(w, h) * clamp(o.gap == null ? 0.028 : o.gap, 0, 0.1));
       const availW = w - pad * 2;
       const availH = h - top - pad;
-      const labelUnit = showLabels ? (showCounts ? 0.082 : 0.05) : 0;
-      let cw = (availW - gap * (cols - 1)) / cols;
-      const maxCw = ((availH - gap * (rows - 1)) / rows) / (1 + labelUnit);
-      if (cw > maxCw) cw = maxCw;
-      if (cw <= 2) { g.restore(); return []; }
+      const labelUnit = showLabels ? (showCounts ? 0.46 : 0.24) : 0;
+      // 遍历列数，选出缩略图最大的网格；空位越少越优先
+      let pick = null;
+      const maxCols = Math.max(1, Math.min(n, o.cols || 12));
+      for (let cols = 1; cols <= maxCols; cols++) {
+        const rows = Math.ceil(n / cols);
+        let cw = (availW - gap * (cols - 1)) / cols;
+        const maxCw = ((availH - gap * (rows - 1)) / rows) / (1 + labelUnit);
+        if (cw > maxCw) cw = maxCw;
+        if (cw <= 2) continue;
+        const score = cw * 1000 - (cols * rows - n) * 1.2;
+        if (!pick || score > pick.score) pick = { cols, rows, cw, score };
+      }
+      if (!pick) { g.restore(); return []; }
+      const cols = pick.cols, rows = pick.rows;
+      const cw = Math.floor(pick.cw);
       const labelH = cw * labelUnit;
       const cellH = cw + labelH;
       const gridW = cols * cw + (cols - 1) * gap;
@@ -2722,9 +2772,11 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       const x0 = pad + (availW - gridW) / 2;
       const y0 = top + Math.max(0, (availH - gridH) / 2);
       const shape = o.shape || this.opts.mosaicShape || 'rounded';
-      const radius = shape === 'circle' ? cw / 2 : shape === 'square' ? 0 : Math.min(cw * 0.17, cw * 0.17);
+      const radius = shape === 'circle' ? cw / 2 : shape === 'square' ? 0 : Math.min(cw * 0.15, 30);
       const ranks = this.opts.showRank ? this._rankMap() : null;
       const painted = [];
+      const fsName = clamp(cw * 0.175, 10.5, 18);
+      const fsScore = Math.max(10, fsName * 0.86);
       items.forEach((p, i) => {
         const col = i % cols, row = Math.floor(i / cols);
         const cx = x0 + col * (cw + gap) + cw / 2;
@@ -2764,27 +2816,65 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         const rank = ranks ? (ranks.get(p) || 0) : 0;
         const gold = !!(ranks && rank >= 1 && rank <= 3);
         g.save();
-        g.lineWidth = Math.max(1.5, cw * 0.03);
+        g.lineWidth = Math.max(1.5, cw * 0.032);
         g.strokeStyle = gold ? '#e0aa4b' : (this.groupColor.get(p.group) || theme.accent);
         if (shape === 'circle') { g.beginPath(); g.arc(cx, cy, Math.max(1, rad - g.lineWidth / 2), 0, TAU); }
-        else { const lw = g.lineWidth; g.beginPath(); const rr = Math.max(0, radius - lw / 2); const x = cx - rad + lw / 2, y = cy - rad + lw / 2, sz = cw - lw; g.moveTo(x + rr, y); g.arcTo(x + sz, y, x + sz, y + sz, rr); g.arcTo(x + sz, y + sz, x, y + sz, rr); g.arcTo(x, y + sz, x, y, rr); g.arcTo(x, y, x + sz, y, rr); g.closePath(); }
+        else {
+          const lw = g.lineWidth;
+          const rr = Math.max(0, radius - lw / 2);
+          const x = cx - rad + lw / 2, y = cy - rad + lw / 2, sz = cw - lw;
+          const lim = Math.min(rr, sz / 2);
+          g.beginPath();
+          g.moveTo(x + lim, y);
+          g.arcTo(x + sz, y, x + sz, y + sz, lim);
+          g.arcTo(x + sz, y + sz, x, y + sz, lim);
+          g.arcTo(x, y + sz, x, y, lim);
+          g.arcTo(x, y, x + sz, y, lim);
+          g.closePath();
+        }
         g.stroke();
         g.restore();
         painted.push({ p, px: cx, py: cy, z: 1, radius: rad, edge: 1, dx: 1, dy: 1, sh: 0, rank, gold });
+        if (gold && cw >= 34) {
+          const br = Math.max(7, Math.min(10, cw * 0.15));
+          const bx = cx + rad - br * 0.35, by = cy - rad + br * 0.35;
+          g.save();
+          g.beginPath();
+          g.arc(bx, by, br, 0, TAU);
+          g.fillStyle = '#e0aa4b';
+          g.shadowColor = 'rgba(90,60,10,.3)';
+          g.shadowBlur = br * 0.5;
+          g.shadowOffsetY = br * 0.14;
+          g.fill();
+          g.shadowColor = 'transparent';
+          g.shadowBlur = 0;
+          g.shadowOffsetY = 0;
+          g.lineWidth = Math.max(1, br * 0.14);
+          g.strokeStyle = '#fff7e2';
+          g.stroke();
+          g.fillStyle = '#3a2606';
+          g.font = '700 ' + (br * 1.2).toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText(String(rank), bx, by + br * 0.06);
+          g.restore();
+        }
         if (showLabels) {
-          let ty = cy + rad + Math.max(2, cw * 0.055);
-          const fs = Math.max(11, Math.min(cw * 0.135, labelH * 0.52));
+          const maxW = cw + gap * 0.8;
+          g.save();
           g.textAlign = 'center';
           g.textBaseline = 'top';
+          let ty = cy + rad + Math.max(3, cw * 0.06);
           g.fillStyle = theme.dark ? '#f5efe0' : '#2b2417';
-          g.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
-          g.fillText(this._shortName(p.name || p.handle || '', cols > 7 ? 8 : 11), cx, ty);
+          g.font = '600 ' + fsName.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+          g.fillText(this._fitName(p.name || p.handle || '', maxW, fsName), cx, ty);
           if (showCounts) {
-            ty += fs * 1.2;
+            ty += fsName * 1.18;
             g.fillStyle = theme.accent;
-            g.font = '600 ' + Math.max(10, fs * 0.82).toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+            g.font = '600 ' + fsScore.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
             g.fillText(this._fmtScore(p.value) + ' 分', cx, ty);
           }
+          g.restore();
         }
       });
       g.restore();
@@ -3142,30 +3232,53 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     async _sprites() {
       const run = (this._spriteRun = (this._spriteRun || 0) + 1);
       const theme = this.theme;
-      const queue = this.all.slice();
-      const CONCURRENCY = 6;
-      const cache = new Map();
-      const load = src => new Promise(resolve => {
-        if (cache.has(src)) return resolve(cache.get(src));
-        const attempt = cors => new Promise(done => {
-          const im = new Image();
-          if (cors) im.crossOrigin = 'anonymous';
-          let settled = false;
-          const fin = ok => { if (!settled) { settled = true; done(ok ? im : null); } };
-          im.onload = () => fin(true);
-          im.onerror = () => fin(false);
-          setTimeout(() => fin(false), 12000);
-          im.src = src;
-        });
-        (async () => {
-          let im = await attempt(true);
-          let cors = true;
-          if (!im) { im = await attempt(false); cors = false; }
-          if (im && !cors) this.tainted = true;
-          cache.set(src, im);
-          resolve(im);
-        })();
+      const inView = new Set(this.view);
+      const queue = this.all.slice().sort((x, y) => (inView.has(y) ? 1 : 0) - (inView.has(x) ? 1 : 0));
+      const CONCURRENCY = 10;
+      if (!this._imgCache) this._imgCache = new Map();
+      const cache = this._imgCache;
+      const proxied = () => null; // 第三方图片代理无 CORS 头且会拖慢加载，统一直连 pbs（其本身带 ACAO:*）
+      const attempt = (url, cors, ms) => new Promise(done => {
+        const im = new Image();
+        if (cors) im.crossOrigin = 'anonymous';
+        let settled = false;
+        const fin = ok => { if (!settled) { settled = true; done(ok ? im : null); } };
+        im.onload = () => fin(true);
+        im.onerror = () => fin(false);
+        setTimeout(() => fin(false), ms || 9000);
+        im.src = url;
       });
+      const load = src => new Promise(resolve => {
+        if (!src) return resolve(null);
+        if (cache.has(src)) return resolve(cache.get(src));
+        const px = proxied(src);
+        const tries = [];
+        if (px && px !== src) tries.push([px, true, 8000]);
+        tries.push([src, true, 9000]);
+        tries.push([src, false, 12000]);
+        (function next(i) {
+          if (i >= tries.length) return resolve(null);
+          const t = tries[i];
+          attempt(t[0], t[1], t[2]).then(im => {
+            if (im) { if (!t[1]) this.tainted = true; cache.set(src, im); resolve(im); }
+            else next(i + 1);
+          });
+        })(0);
+      });
+
+      // 中心“你”：先用剪影占位，再并行加载真实头像，不排在所有人之后
+      const owner = this.opts.owner;
+      if (owner && (owner.avatar || owner.handle)) {
+        this.ownerSprite = avatarTile(null, { name: owner.name || owner.handle || '你', handle: owner.handle || '' }, theme);
+        const osrc = owner.avatar || ('https://unavatar.io/x/' + encodeURIComponent(owner.handle || ''));
+        load(osrc).then(oimg => {
+          if (this._spriteRun !== run) return;
+          this.ownerSprite = avatarTile(oimg, { name: owner.name || owner.handle || '你', handle: owner.handle || '' }, theme);
+          this.dirty = true;
+        });
+      } else {
+        this.ownerSprite = null;
+      }
 
       const total = Math.max(1, queue.length);
       let done = 0;
@@ -3181,26 +3294,18 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         while (cursor < queue.length) {
           if (this._spriteRun !== run) return;
           const p = queue[cursor++];
-          const img = p.avatar ? await load(p.avatar) : null;
+          const img = p.image || (p.avatar ? await load(p.avatar) : null);
           if (this._spriteRun !== run) return;
           p.image = img || null;
           p.sprite = avatarTile(img, p, theme);
           done++;
+          this.dirty = true;
           emit();
         }
       };
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
       if (this._spriteRun !== run) return;
       this.all.forEach(p => { if (!p.sprite) p.sprite = avatarTile(null, p, theme); });
-      const owner = this.opts.owner;
-      if (owner && (owner.avatar || owner.handle)) {
-        const osrc = owner.avatar || ('https://unavatar.io/x/' + encodeURIComponent(owner.handle || ''));
-        const oimg = await load(osrc);
-        if (this._spriteRun !== run) return;
-        this.ownerSprite = avatarTile(oimg, { name: owner.name || owner.handle || '你', handle: owner.handle || '' }, theme);
-      } else {
-        this.ownerSprite = null;
-      }
       done = total;
       emit();
       if (this._spriteRun !== run) return;
@@ -4075,7 +4180,13 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
           profile = pv.user || (pv.screen_name ? pv : null);
         }
         var derived = false;
-        if (!profile && statuses.length && statuses[0].author) { profile = statuses[0].author; derived = true; }
+        if (!profile && statuses.length) {
+          // 只认目标账号本人发的帖子作资料兜底，别把楼里别人的昵称/头像当成本人
+          for (var di = 0; di < statuses.length; di++) {
+            var dau = statuses[di] && statuses[di].author;
+            if (dau && dau.screen_name && String(dau.screen_name).toLowerCase() === handle.toLowerCase()) { profile = dau; derived = true; break; }
+          }
+        }
         if (!profile) profile = { name: handle, screen_name: handle, avatar_url: null };
         var nowSec = Date.now() / 1000;
         var people = computePeople(handle, statuses, nowSec);
