@@ -223,10 +223,9 @@
   --as-r: 0.4;
 
   /* ── 字体与形状 ── */
-  --as-font-serif: Newsreader, Georgia, "Songti SC", "Source Han Serif SC", serif;
-  --as-font-sans: Poppins, ui-sans-serif, -apple-system, "Segoe UI", "PingFang SC",
-    "Microsoft YaHei", system-ui, sans-serif;
-  --as-font-mono: "Geist Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
+  --as-font-serif: "PingFang SC", "Microsoft YaHei", "Segoe UI", Poppins, system-ui, sans-serif;
+  --as-font-sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", Poppins, system-ui, sans-serif;
+  --as-font-mono: "PingFang SC", "Microsoft YaHei", "Segoe UI", Poppins, system-ui, sans-serif;
   --as-radius: 16px;
   --as-shadow-sm: 0 1px 2px rgba(60, 45, 25, 0.06), 0 6px 18px -8px rgba(60, 45, 25, 0.18);
   --as-shadow-md: 0 1px 2px rgba(60, 45, 25, 0.08), 0 18px 44px -18px rgba(60, 45, 25, 0.30);
@@ -314,11 +313,11 @@
 .as-tip b {
   font-family: var(--as-font-serif);
   font-weight: 500;
-  font-size: 14px;
+  font-size: 15px;;
   letter-spacing: -0.01em;
 }
 .as-tip span {
-  font-size: 11px;
+  font-size: 13px;;
   color: var(--as-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -370,7 +369,7 @@
   border: 0;
   background: none;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 14px;;
   color: var(--as-ink);
   outline: none;
   letter-spacing: 0.01em;
@@ -386,7 +385,7 @@
   border-radius: 5px;
   border: 1px solid var(--as-line-strong);
   font-family: var(--as-font-mono);
-  font-size: 10px;
+  font-size: 12px;;
   color: var(--as-muted);
   background: #f4f2ea; /* 旧浏览器兜底：不认识 color-mix 就用这个 */
   background: color-mix(in srgb, var(--as-paper) 70%, #fff 30%);
@@ -401,7 +400,7 @@
   border-radius: 50%;
   background: none;
   color: var(--as-muted);
-  font-size: 15px;
+  font-size: 16px;;
   line-height: 1;
   cursor: pointer;
 }
@@ -459,14 +458,14 @@
 }
 .as-result span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .as-result b {
-  font-size: 13px;
+  font-size: 14px;;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .as-result small {
-  font-size: 11px;
+  font-size: 13px;;
   color: var(--as-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -476,7 +475,7 @@
 .as-empty {
   padding: 18px 12px;
   text-align: center;
-  font-size: 12.5px;
+  font-size: 14px;;
   color: var(--as-muted);
 }
 
@@ -546,7 +545,7 @@
   min-width: 38px;
   padding: 0 2px;
   font-family: var(--as-font-mono);
-  font-size: 10.5px;
+  font-size: 12px;;
   color: var(--as-muted);
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -560,7 +559,7 @@
   bottom: 24px;
   max-width: 34%;
   z-index: 5;
-  font-size: 10.5px;
+  font-size: 12px;;
   line-height: 1.5;
   letter-spacing: 0.06em;
   color: var(--as-muted);
@@ -605,13 +604,13 @@
 .as-who { display: flex; flex-direction: column; gap: 2px; }
 .as-who b {
   font-family: var(--as-font-serif);
-  font-size: 19px;
+  font-size: 20px;;
   font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.015em;
 }
 .as-who small {
-  font-size: 11.5px;
+  font-size: 13px;;
   color: var(--as-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -627,14 +626,14 @@
 .as-facts span { display: flex; flex-direction: column; gap: 1px; }
 .as-facts b {
   font-family: var(--as-font-serif);
-  font-size: 20px;
+  font-size: 22px;;
   font-weight: 500;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .as-facts i {
   font-style: normal;
-  font-size: 9.5px;
+  font-size: 12px;;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--as-muted);
@@ -648,7 +647,7 @@
   border-radius: 999px;
   background: var(--as-ink);
   color: var(--as-paper);
-  font-size: 12px;
+  font-size: 13px;;
   text-decoration: none;
   letter-spacing: 0.01em;
   transition: background 160ms linear, transform 220ms var(--as-ease-back);
@@ -677,7 +676,7 @@
   border-radius: 999px;
   background: var(--as-ink);
   color: var(--as-paper);
-  font-size: 12px;
+  font-size: 13px;;
   transform: translateX(-50%);
   box-shadow: var(--as-shadow-md);
   animation: as-drop 220ms var(--as-ease) both;
@@ -728,23 +727,23 @@
 <style>
 :root{
   --paper:#faf9f5; --surface:#fffefb; --ink:#28261b; --ink2:#3d3929; --muted:#6e6d68;
-  --faint:#9b988c; --line:#e3e0d4; --line2:#dad9d4; --accent:#c96442;
+  --faint:#7a776c; --line:#e3e0d4; --line2:#dad9d4; --accent:#c96442;
   --card-a:#fffefb; --card-b:#f8f6ee; --card-c:#f1eee3; --chip:#fffefb; --shadow-col:60,45,25;
-  --serif:Newsreader,Georgia,"Songti SC","Source Han Serif SC",serif;
-  --sans:Poppins,ui-sans-serif,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-  --mono:"Geist Mono",ui-monospace,Menlo,monospace;
+  --serif:"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,system-ui,sans-serif;
+  --sans:"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,system-ui,sans-serif;
+  --mono:"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,system-ui,sans-serif;
   --ease:cubic-bezier(.2,1,.3,1);
 }
-body[data-palette="dark"]{--paper:#262624;--surface:#2f2f2c;--ink:#f1ede2;--ink2:#d9d4c7;--muted:#a8a396;--faint:#807b6f;--line:#3b3b36;--line2:#464640;--accent:#d97757;--card-a:#34342f;--card-b:#2c2c28;--card-c:#232320;--chip:#34342f;--shadow-col:0,0,0}
-body[data-palette="forest"]{--paper:#0e241d;--surface:#153328;--ink:#f3ead2;--ink2:#d9e5d5;--muted:#9db5a5;--faint:#6f8a7b;--line:#21463a;--line2:#2a5546;--accent:#e8c46a;--card-a:#17382d;--card-b:#112b22;--card-c:#0c211a;--chip:#1b3d31;--shadow-col:0,0,0}
-body[data-palette="sun"]{--paper:#fff5e6;--surface:#fffaf2;--ink:#3a2410;--ink2:#5a3d1e;--muted:#8a6a44;--faint:#b08e63;--line:#f0dcc0;--line2:#e5cba6;--accent:#d9772f;--card-a:#fffaf0;--card-b:#fdf0da;--card-c:#f8e2c2;--chip:#fff8ec;--shadow-col:150,90,30}
-body[data-palette="ocean"]{--paper:#eef5f7;--surface:#f7fcfd;--ink:#17323d;--ink2:#284b59;--muted:#5a7a86;--faint:#88a3ad;--line:#d5e3e8;--line2:#c2d7de;--accent:#2f7f9e;--card-a:#f9fdfe;--card-b:#e9f3f6;--card-c:#d8e9ee;--chip:#f2f9fb;--shadow-col:40,80,100}
-body[data-palette="rose"]{--paper:#fbf1ee;--surface:#fff9f6;--ink:#3a221a;--ink2:#5a3528;--muted:#8a6457;--faint:#b08e80;--line:#f0d9d0;--line2:#e5c7bb;--accent:#c96442;--card-a:#fffaf8;--card-b:#f9eae4;--card-c:#f1d9cf;--chip:#fff5f1;--shadow-col:120,60,40}
+body[data-palette="dark"]{--paper:#262624;--surface:#2f2f2c;--ink:#f1ede2;--ink2:#d9d4c7;--muted:#a8a396;--faint:#a19c8e;--line:#3b3b36;--line2:#464640;--accent:#d97757;--card-a:#34342f;--card-b:#2c2c28;--card-c:#232320;--chip:#34342f;--shadow-col:0,0,0}
+body[data-palette="forest"]{--paper:#0e241d;--surface:#153328;--ink:#f3ead2;--ink2:#d9e5d5;--muted:#9db5a5;--faint:#8fa899;--line:#21463a;--line2:#2a5546;--accent:#e8c46a;--card-a:#17382d;--card-b:#112b22;--card-c:#0c211a;--chip:#1b3d31;--shadow-col:0,0,0}
+body[data-palette="sun"]{--paper:#fff5e6;--surface:#fffaf2;--ink:#3a2410;--ink2:#5a3d1e;--muted:#8a6a44;--faint:#a07a4a;--line:#f0dcc0;--line2:#e5cba6;--accent:#d9772f;--card-a:#fffaf0;--card-b:#fdf0da;--card-c:#f8e2c2;--chip:#fff8ec;--shadow-col:150,90,30}
+body[data-palette="ocean"]{--paper:#eef5f7;--surface:#f7fcfd;--ink:#17323d;--ink2:#284b59;--muted:#5a7a86;--faint:#62828f;--line:#d5e3e8;--line2:#c2d7de;--accent:#2f7f9e;--card-a:#f9fdfe;--card-b:#e9f3f6;--card-c:#d8e9ee;--chip:#f2f9fb;--shadow-col:40,80,100}
+body[data-palette="rose"]{--paper:#fbf1ee;--surface:#fff9f6;--ink:#3a221a;--ink2:#5a3528;--muted:#8a6457;--faint:#94695c;--line:#f0d9d0;--line2:#e5c7bb;--accent:#c96442;--card-a:#fffaf8;--card-b:#f9eae4;--card-c:#f1d9cf;--chip:#fff5f1;--shadow-col:120,60,40}
 *{box-sizing:border-box}
 html,body{min-height:100%}
 body{
   margin:0; padding:24px 20px 44px; background:var(--paper); color:var(--ink2);
-  font-family:var(--sans); font-size:14px; line-height:1.5;
+  font-family:var(--sans); font-size:15px; line-height:1.5;
   -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
   display:flex; justify-content:center;
   transition:background-color .35s var(--ease),color .35s var(--ease);
@@ -755,8 +754,8 @@ button,input{font:inherit;color:inherit}
 
 /* ── 顶栏：输入 handle ── */
 .lookup{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-.brand{font-family:var(--serif);font-weight:400;font-size:24px;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;display:flex;align-items:baseline;gap:8px}
-.brand i{font-style:normal;font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
+.brand{font-family:var(--serif);font-weight:400;font-size:26px;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;display:flex;align-items:baseline;gap:8px}
+.brand i{font-style:normal;font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
 .field{
   flex:1;min-width:260px;display:flex;align-items:center;gap:6px;height:46px;padding:4px 4px 4px 16px;border-radius:999px;
   background:var(--surface);border:1px solid var(--line2);
@@ -764,10 +763,10 @@ button,input{font:inherit;color:inherit}
   transition:border-color .2s var(--ease),box-shadow .2s var(--ease),background-color .35s var(--ease);
 }
 .field:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px rgba(201,100,66,.12),0 8px 22px -14px rgba(var(--shadow-col),.25)}
-.field .at{color:var(--faint);font-family:var(--serif);font-size:18px;margin-right:2px}
-.field input{flex:1;min-width:0;height:100%;border:0;outline:none;background:none;font-size:14.5px;letter-spacing:.01em;color:var(--ink)}
+.field .at{color:var(--faint);font-family:var(--serif);font-size:20px;margin-right:2px}
+.field input{flex:1;min-width:0;height:100%;border:0;outline:none;background:none;font-size:15px;letter-spacing:.01em;color:var(--ink)}
 .field input::placeholder{color:var(--faint)}
-.go{height:38px;padding:0 20px;border:0;border-radius:999px;cursor:pointer;background:var(--ink);color:var(--paper);font-size:13px;letter-spacing:.02em;transition:background .16s linear,transform .2s cubic-bezier(.18,1.28,.34,1);white-space:nowrap}
+.go{height:38px;padding:0 20px;border:0;border-radius:999px;cursor:pointer;background:var(--ink);color:var(--paper);font-size:14px;letter-spacing:.02em;transition:background .16s linear,transform .2s cubic-bezier(.18,1.28,.34,1);white-space:nowrap}
 .go:hover{background:var(--accent)}
 .go:active{transform:scale(.95)}
 .go[disabled]{opacity:.55;cursor:progress}
@@ -782,39 +781,40 @@ button,input{font:inherit;color:inherit}
 .who{display:flex;align-items:center;gap:14px;padding:15px 22px;border-bottom:1px solid var(--line);background:rgba(var(--shadow-col),.02)}
 .avatar{flex:none;width:44px;height:44px;border-radius:50%;background:#efe9dc center/cover no-repeat;border:1px solid var(--line2)}
 .who-id{min-width:0;display:flex;flex-direction:column;gap:1px}
-.who-id b{font-family:var(--serif);font-weight:500;font-size:19px;line-height:1.15;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw}
-.who-id span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
+.who-id b{font-family:var(--serif);font-weight:500;font-size:20px;line-height:1.15;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw}
+.who-id span{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
 .nums{margin-left:auto;display:flex;gap:24px}
 .num{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
-.num b{font-family:var(--serif);font-weight:400;font-size:20px;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
-.num i{font-style:normal;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.num b{font-family:var(--serif);font-weight:400;font-size:22px;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.num i{font-style:normal;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
 
 .stage{position:relative;height:min(62vh,560px);min-height:360px}
 #ball{position:absolute;inset:0}
 .stage .as-root{--as-cx:50%;--as-cy:50%;--as-r:.385}
 .stage .as-card{right:14px;bottom:14px}
 .stage.is-rings{height:min(76vh,680px);min-height:440px}
+.stage.is-mosaic{height:min(70vh,620px);min-height:420px}
 
 /* ── 底栏 ── */
 .bar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:11px 16px;border-top:1px solid var(--line);background:rgba(var(--shadow-col),.015)}
 .legend,.topn{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .topn{border-left:1px solid var(--line);padding-left:8px;margin-left:2px}
-.lg{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid transparent;border-radius:999px;background:none;cursor:pointer;font-size:11.5px;color:var(--muted);transition:background .14s linear,color .14s linear,border-color .14s linear}
+.lg{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid transparent;border-radius:999px;background:none;cursor:pointer;font-size:13px;color:var(--muted);transition:background .14s linear,color .14s linear,border-color .14s linear}
 .lg i{width:8px;height:8px;border-radius:50%;display:block}
-.lg b{font-family:var(--mono);font-weight:400;font-size:10.5px;opacity:.65}
+.lg b{font-family:var(--mono);font-weight:400;font-size:12px;opacity:.65}
 .lg:hover{color:var(--ink);background:rgba(var(--shadow-col),.07)}
 .lg[aria-pressed="true"]{color:var(--ink);border-color:var(--line2);background:var(--chip)}
-.topn button{height:26px;padding:0 9px;border:1px solid transparent;border-radius:999px;background:none;cursor:pointer;font-size:11px;color:var(--muted);font-family:var(--mono);transition:background .14s linear,color .14s linear,border-color .14s linear}
+.topn button{height:26px;padding:0 9px;border:1px solid transparent;border-radius:999px;background:none;cursor:pointer;font-size:13px;color:var(--muted);font-family:var(--mono);transition:background .14s linear,color .14s linear,border-color .14s linear}
 .topn button:hover{color:var(--ink);background:rgba(var(--shadow-col),.07)}
 .topn button[aria-pressed="true"]{color:var(--ink);border-color:var(--line2);background:var(--chip)}
 .ctrl{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.speed{display:inline-flex;align-items:center;gap:8px;padding:0 8px 0 2px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.speed{display:inline-flex;align-items:center;gap:8px;padding:0 8px 0 2px;font-size:13px;color:var(--muted);white-space:nowrap}
 .speed input{width:90px;accent-color:var(--accent);cursor:pointer}
-.speed output{font-family:var(--mono);font-size:11px;color:var(--ink);min-width:36px;text-align:right}
-.btn{height:32px;padding:0 12px;border:1px solid var(--line2);border-radius:999px;background:var(--chip);cursor:pointer;font-size:12px;color:var(--ink2);white-space:nowrap;transition:background .14s linear,border-color .14s linear,transform .18s cubic-bezier(.18,1.28,.34,1)}
+.speed output{font-family:var(--mono);font-size:13px;color:var(--ink);min-width:36px;text-align:right}
+.btn{height:32px;padding:0 12px;border:1px solid var(--line2);border-radius:999px;background:var(--chip);cursor:pointer;font-size:13px;color:var(--ink2);white-space:nowrap;transition:background .14s linear,border-color .14s linear,transform .18s cubic-bezier(.18,1.28,.34,1)}
 .btn:hover{border-color:var(--faint);background:var(--surface)}
 .btn:active{transform:scale(.94)}
-.btn.icon{width:32px;padding:0;font-size:15px;line-height:1}
+.btn.icon{width:32px;padding:0;font-size:16px;line-height:1}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .btn.primary:hover{background:var(--accent);border-color:var(--accent)}
 .btn[disabled]{opacity:.6;cursor:progress}
@@ -822,51 +822,61 @@ button,input{font:inherit;color:inherit}
 /* ── 选项栏 ── */
 .optsbar{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line);background:rgba(var(--shadow-col),.015)}
 .opt{display:flex;align-items:center;gap:7px}
-.opt>.k{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
+.opt>.k{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
 .seg{display:inline-flex;padding:2px;border-radius:999px;background:rgba(var(--shadow-col),.06);gap:2px}
-.seg button{height:26px;padding:0 11px;border:0;border-radius:999px;background:none;cursor:pointer;font-size:11.5px;color:var(--muted);white-space:nowrap;transition:background .16s var(--ease),color .16s linear}
+.seg button{height:26px;padding:0 11px;border:0;border-radius:999px;background:none;cursor:pointer;font-size:13px;color:var(--muted);white-space:nowrap;transition:background .16s var(--ease),color .16s linear}
 .seg button:hover{color:var(--ink)}
 .seg button[aria-pressed="true"]{background:var(--chip);color:var(--ink);box-shadow:0 1px 3px rgba(var(--shadow-col),.14)}
 .swatches{display:flex;align-items:center;gap:6px}
 .sw{width:20px;height:20px;border-radius:50%;border:1px solid rgba(var(--shadow-col),.18);cursor:pointer;padding:0;position:relative;transition:transform .18s cubic-bezier(.18,1.28,.34,1)}
 .sw:hover{transform:scale(1.12)}
 .sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--paper),0 0 0 3.5px var(--accent)}
-.tgl{height:28px;padding:0 11px;border:1px solid var(--line2);border-radius:999px;background:none;cursor:pointer;font-size:11.5px;color:var(--muted);transition:background .14s linear,color .14s linear,border-color .14s linear}
+.tgl{height:28px;padding:0 11px;border:1px solid var(--line2);border-radius:999px;background:none;cursor:pointer;font-size:13px;color:var(--muted);transition:background .14s linear,color .14s linear,border-color .14s linear}
 .tgl:hover{color:var(--ink)}
 .tgl[aria-pressed="true"]{color:var(--ink);border-color:var(--accent);background:var(--chip)}
 .opt.share{margin-left:auto}
+.opt[hidden]{display:none}
+.mosaicOpt select{height:28px;border:1px solid var(--line2);border-radius:999px;background:var(--chip);padding:0 8px;font-size:13px;color:var(--ink2);cursor:pointer}
+.mosaicOpt .speed input{width:70px}
 
-.status{margin:0 4px;min-height:18px;font-size:12px;color:var(--muted)}
+.status{margin:0 4px;min-height:18px;font-size:13px;color:var(--muted)}
 .status.is-bad{color:#b3452f}
 .statusrow{display:flex;align-items:center;gap:10px;margin:0 4px;min-height:26px}
 .statusrow .status{margin:0;flex:1;min-width:0}
-.statusrow .btn{height:26px;padding:0 11px;font-size:11px}
+.statusrow .btn{height:26px;padding:0 11px;font-size:13px}
 body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-bad{color:#f0937a}
+.progress{display:flex;align-items:center;gap:10px;margin:0 4px}
+.progress[hidden]{display:none}
+.progress-track{flex:1;min-width:120px;height:8px;border-radius:999px;background:rgba(var(--shadow-col),.12);overflow:hidden}
+.progress-fill{width:0;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--ink));transition:width .22s var(--ease)}
+.progress-pct{flex:none;min-width:44px;text-align:right;font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 
 /* ── 名单 ── */
 .roster{margin-top:2px;border:1px solid var(--line);border-radius:22px;background:var(--surface);padding:15px 18px 12px;transition:background-color .35s var(--ease),border-color .35s var(--ease)}
 .roster-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.roster-head h3{margin:0;font-family:var(--serif);font-weight:500;font-size:18px;letter-spacing:-.01em;color:var(--ink)}
-.roster-head span{font-size:11.5px;color:var(--muted)}
-.roster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(296px,1fr));gap:3px 14px;margin-top:10px}
-.row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:12px;cursor:pointer;transition:background .14s linear,opacity .2s linear;min-width:0}
+.roster-head h3{margin:0;font-family:var(--serif);font-weight:500;font-size:20px;letter-spacing:-.01em;color:var(--ink)}
+.roster-head span{font-size:13px;color:var(--muted)}
+.roster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:3px 12px;margin-top:10px}
+.row{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:12px;cursor:pointer;transition:background .14s linear,opacity .2s linear;min-width:0}
+.roster-head .meta{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--faint)}
 .row:hover{background:rgba(var(--shadow-col),.055)}
 .row.is-out{opacity:.42}
 .row.is-bench{opacity:.62}
-.row input[type=checkbox]{flex:none;width:14px;height:14px;accent-color:var(--accent);cursor:pointer;margin:0}
-.row .rk{flex:none;width:20px;text-align:right;font-family:var(--mono);font-size:10.5px;color:var(--faint)}
-.row .av{flex:none;width:30px;height:30px;border-radius:50%;background:#efe9dc center/cover no-repeat;border:1px solid var(--line2)}
+.row input[type=checkbox]{flex:none;width:16px;height:16px;accent-color:var(--accent);cursor:pointer;margin:0}
+.row input[type=checkbox][disabled]{cursor:not-allowed;opacity:.7}
+.row .rk{flex:none;width:24px;text-align:right;font-family:var(--mono);font-size:12px;color:var(--faint)}
+.row .av{flex:none;width:34px;height:34px;border-radius:50%;background:#efe9dc center/cover no-repeat;border:1px solid var(--line2)}
 .row .who2{min-width:0;flex:1;display:flex;flex-direction:column;gap:0;line-height:1.25}
-.row .who2 b{font-weight:500;font-size:12.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .who2 small{display:flex;align-items:center;gap:5px;min-width:0;font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.row .who2 b{font-weight:500;font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .who2 small{display:flex;align-items:center;gap:5px;min-width:0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden}
 .row .who2 small .hd{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.row .tag{flex:none;font-size:9.5px;line-height:1.3;padding:0 6px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
-.row .sc{flex:none;text-align:right;font-family:var(--mono);font-size:11.5px;color:var(--ink);white-space:nowrap;line-height:1.3}
-.row .sc small{display:block;font-size:9px;color:var(--faint);font-weight:400}
+.row .tag{flex:none;font-size:12px;line-height:1.4;padding:0 8px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.row .sc{flex:none;text-align:right;font-family:var(--mono);font-size:13px;color:var(--ink);white-space:nowrap;line-height:1.3}
+.row .sc small{display:block;font-size:12px;color:var(--faint);font-weight:400}
 
 @media (max-width:760px){
   body{padding:16px 12px 28px}
-  .brand{font-size:20px}
+  .brand{font-size:22px}
   .brand i{display:none}
   .who{flex-wrap:wrap;padding:12px 14px;gap:10px}
   .who-id b{max-width:58vw}
@@ -921,6 +931,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         <button class="btn icon" id="zoomOut" type="button" aria-label="缩小" title="缩小">−</button>
         <button class="btn icon" id="zoomIn" type="button" aria-label="放大" title="放大">+</button>
         <button class="btn" id="reset" type="button" title="复位视角">复位</button>
+        <button class="btn" id="refresh" type="button" title="忽略缓存，重新抓取最新公开帖子">刷新</button>
         <button class="btn" id="download" type="button">下载图片</button>
         <button class="btn" id="downloadVideo" type="button">下载视频</button>
       </div>
@@ -934,7 +945,18 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         <button class="tgl" id="tglCounts" type="button" aria-pressed="true">分数</button>
         <button class="tgl" id="tglRank" type="button" aria-pressed="true">名次</button>
       </div>
-      <div class="opt share"><button class="btn" id="share" type="button">复制分享链接</button></div>
+      <div class="opt mosaicOpt" id="mosaicOpt" hidden>
+        <span class="k">拼图</span>
+        <select id="mosaicRatio" aria-label="拼图比例">
+          <option value="1:1">1:1</option><option value="4:5">4:5</option><option value="3:4">3:4</option><option value="16:9">16:9</option><option value="9:16">9:16</option>
+        </select>
+        <label class="speed">间距 <input id="mosaicGap" type="range" min="0" max="30" step="2" value="12" aria-label="拼图间距"></label>
+      </div>
+      <div class="opt share">
+        <button class="btn" id="share" type="button">复制分享链接</button>
+        <button class="btn" id="copyImage" type="button">复制图片</button>
+        <button class="btn" id="postX" type="button">发布到 X</button>
+      </div>
     </div>
   </section>
 
@@ -942,11 +964,16 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     <p class="status" id="status" role="status" aria-live="polite"></p>
     <button class="btn" id="retry" type="button" hidden>重试</button>
   </div>
+  <div class="progress" id="progress" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <span class="progress-pct" id="progressPct">0%</span>
+  </div>
 
   <section class="roster" id="rosterPanel" aria-label="互动名单">
     <div class="roster-head">
       <h3>互动名单</h3>
       <span id="rosterHint">按互动分从高到低排序；取消勾选某人，后面的人会自动补位</span>
+      <span class="meta" id="dataMeta"></span>
     </div>
     <div class="roster-grid" id="roster"></div>
   </section>
@@ -1143,11 +1170,15 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     minZoom: 0.62,
     maxZoom: 3.6,
     theme: 'light',           // light | dark
-    layoutMode: 'sphere',     // sphere | rings
+    layoutMode: 'sphere',     // sphere | rings | mosaic
     showLabels: false,        // 显示名字
     showCounts: false,        // 显示互动分
     showRank: false,          // 前三名金色描边 + 名次徽章
     owner: null,              // rings 视图中心人物 { name, handle, avatar }
+    mosaicRatio: '1:1',       // 拼图导出比例 a:b
+    mosaicGap: 12,            // 拼图间距（0-30）
+    mosaicShape: 'rounded',   // rounded | circle | square
+    mosaicCols: 0,            // 0 = 自动列数
     maxItems: 2500,
     groupColors: null,
     groupLabels: null,
@@ -1208,11 +1239,13 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     glow.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = glow;
     g.fillRect(0, 0, 160, 160);
-    g.fillStyle = mixHex(tint, theme.tileInk || '#2b2417', 0.24);
-    g.font = '500 60px Newsreader, Georgia, "Songti SC", "Times New Roman", serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(initials(item.name), 80, 86);
+    g.fillStyle = mixHex(tint, theme.tileInk || '#2b2417', 0.36);
+    g.beginPath();
+    g.arc(80, 60, 26, 0, TAU);
+    g.fill();
+    g.beginPath();
+    g.ellipse(80, 140, 48, 34, 0, Math.PI, TAU);
+    g.fill();
     return c;
   }
   // 圆形裁切 + 居中 cover 填充
@@ -1460,7 +1493,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       };
 
       c.addEventListener('pointerdown', e => {
-        if (e.button !== 0) return;
+        if (this._recording || e.button !== 0) return;
         const p = toLocal(e);
         this._fingers.set(e.pointerId, p);
         c.setPointerCapture(e.pointerId);
@@ -1530,12 +1563,13 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       c.addEventListener('pointerleave', () => this._hideTip());
       c.addEventListener('wheel', e => {
         e.preventDefault();
+        if (this._recording) return;
         const step = clamp(-e.deltaY * (e.deltaMode ? 0.055 : 0.0018), -0.36, 0.36);
         this.setZoom(this.zoom * Math.exp(step));
       }, { passive: false });
 
       c.addEventListener('keydown', e => {
-        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        if (this._recording || e.altKey || e.ctrlKey || e.metaKey) return;
         const step = 0.14;
         const map = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
         if (map[e.key]) {
@@ -1629,6 +1663,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     }
 
     setItems(raw) {
+      if (this._recording) return this;
       this.all = normalize(raw, this.opts);
       const counts = new Map();
       this.all.forEach(p => counts.set(p.group, (counts.get(p.group) || 0) + 1));
@@ -1647,6 +1682,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     }
 
     filter(key, silent) {
+      if (this._recording) return this;
       this.filterKey = key && (key === 'all' || this.groups.includes(key)) ? key : 'all';
       this.view = this._layout(
         this.all.filter(p => this.filterKey === 'all' || p.group === this.filterKey)
@@ -1824,6 +1860,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     _render() {
       const c = this.ctx;
       if (this.opts.layoutMode === 'rings') { this._renderRings(c); return; }
+      if (this.opts.layoutMode === 'mosaic') { this._renderMosaic(c); return; }
       const r = this.R * this.zoom;
       const q = this.orientation;
       const b = r * 1.42 + 60;
@@ -1956,7 +1993,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       c.strokeStyle = '#fff7e2';
       c.stroke();
       c.fillStyle = '#3a2606';
-      c.font = '700 ' + (rad * 1.22).toFixed(1) + 'px Poppins, ui-sans-serif, sans-serif';
+      c.font = '700 ' + (rad * 1.22).toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(String(rank), x, y + rad * 0.06);
@@ -1982,10 +2019,10 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         }
         let y = py + s + Math.max(4, s * 0.14);
         if (o.showLabels) {
-          const fs = Math.max(10, Math.min(15, s * 0.42));
+          const fs = 13;
           const label = this._shortName(p.name || p.handle || '', 10);
           c.globalAlpha = alpha;
-          c.font = '500 ' + fs.toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
+          c.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
           c.strokeStyle = theme.paper;
           c.lineWidth = Math.max(2.5, fs * 0.34);
           c.strokeText(label, px, y);
@@ -1994,10 +2031,10 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
           y += fs + 2;
         }
         if (o.showCounts) {
-          const fs2 = Math.max(9, Math.min(12, s * 0.32));
+          const fs2 = 12;
           const txt = this._fmtScore(p.value) + ' 分';
-          c.globalAlpha = alpha * 0.9;
-          c.font = '500 ' + fs2.toFixed(1) + 'px "Geist Mono", ui-monospace, Menlo, monospace';
+          c.globalAlpha = alpha * 0.95;
+          c.font = '600 ' + fs2.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
           c.strokeStyle = theme.paper;
           c.lineWidth = Math.max(2, fs2 * 0.34);
           c.strokeText(txt, px, y);
@@ -2161,9 +2198,9 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       for (const l of labels) {
         let y = l.py + l.s + Math.max(3, l.s * 0.14);
         if (this.opts.showLabels) {
-          const fs = Math.max(10, Math.min(14, l.s * 0.5));
+          const fs = 13;
           const label = this._shortName(l.p.name || l.p.handle || '', 9);
-          c.font = '500 ' + fs.toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
+          c.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
           c.strokeStyle = theme.paper;
           c.lineWidth = Math.max(2.5, fs * 0.36);
           c.strokeText(label, l.px, y);
@@ -2172,9 +2209,9 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
           y += fs + 1;
         }
         if (this.opts.showCounts) {
-          const fs2 = Math.max(9, Math.min(11, l.s * 0.4));
+          const fs2 = 12;
           const txt = this._fmtScore(l.p.value) + ' 分';
-          c.font = '500 ' + fs2.toFixed(1) + 'px "Geist Mono", ui-monospace, Menlo, monospace';
+          c.font = '600 ' + fs2.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
           c.strokeStyle = theme.paper;
           c.lineWidth = Math.max(2, fs2 * 0.36);
           c.strokeText(txt, l.px, y);
@@ -2320,7 +2357,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
           const decay = Math.exp(-4.6 * dt);      // 与帧率无关的摩擦
           this.velocity = [this.velocity[0] * decay, this.velocity[1] * decay];
           this.jellyVel += (clamp(speed, 0, 1.6) - this.jelly) * 42 * dt;
-        } else if (this.run && now > this.freeze && !document.hidden) {
+        } else if (this.run && now > this.freeze && !document.hidden && this.opts.layoutMode !== 'mosaic') {
           if (this.opts.layoutMode === 'rings') {
             this.ringSpin = (this.ringSpin + this.opts.sweep * dt) % TAU;
             this.dirty = true;
@@ -2377,12 +2414,14 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
 
     /* ── 交互 ── */
     rotate(dx, dy) {
+      if (this._recording || this.opts.layoutMode === 'mosaic') return;
       const n = Math.hypot(dx, dy);
       if (!n) return;
       this.orientation = qMul(qAxis(dy / n, dx / n, 0, n), this.orientation);
       this.dirty = true;
     }
     play(flag) {
+      if (this._recording) return this;
       this.run = flag === undefined ? !this.run : !!flag;
       this.velocity = [0, 0];
       this.freeze = 0;
@@ -2393,6 +2432,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       return this;
     }
     setTheme(name) {
+      if (this._recording) return this;
       this.opts.theme = name || 'light';
       this.theme = this._theme();
       this.host.setAttribute('data-theme', this.theme.dark ? 'dark' : 'light');
@@ -2403,7 +2443,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       return this;
     }
     setLayout(mode) {
-      this.opts.layoutMode = mode === 'rings' ? 'rings' : 'sphere';
+      if (this._recording) return this;
+      this.opts.layoutMode = mode === 'rings' || mode === 'mosaic' ? mode : 'sphere';
       this.selected = null;
       this.focus = null;
       this.velocity = [0, 0];
@@ -2412,6 +2453,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       return this;
     }
     setZoom(z) {
+      if (this._recording) return this;
       this.zoom = clamp(z, this.opts.minZoom, this.opts.maxZoom);
       this._paintSky();
       this._syncChrome();
@@ -2419,6 +2461,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       return this;
     }
     reset(silent) {
+      if (this._recording) return this;
       this.velocity = [0, 0];
       this.sweep = 0;
       this.ringSpin = 0;
@@ -2434,6 +2477,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       return this;
     }
     clear() {
+      if (this._recording) return this;
       this.selected = null;
       this.focus = null;
       if (this.card) this.card.hidden = true;
@@ -2442,6 +2486,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       return this;
     }
     focusItem(id) {
+      if (this._recording) return this;
       const p = this.all.find(x => x.id === String(id));
       if (!p) return this;
       if (!this.view.some(x => x.id === p.id)) this.filter('all', true);
@@ -2607,14 +2652,232 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       this.host.dispatchEvent(new CustomEvent('sphere:zoom', { detail: { zoom: this.zoom } }));
       if (this.hint) {
         this.hint.textContent = this.view.length
-          ? this.labels.hint
+          ? (this.opts.layoutMode === 'mosaic' ? '拼图预览 · 点击头像看资料 · 在选项栏调整比例/间距后下载图片' : this.labels.hint)
           : '没有可展示的数据';
       }
     }
 
+    /* ── 拼图视图 ── */
+    _ratioOf(s) {
+      const m = String(s || '1:1').split(':');
+      const a = parseFloat(m[0]), b = parseFloat(m[1]);
+      return a > 0 && b > 0 ? [a, b] : [1, 1];
+    }
+    _mosaicRound(g, x, y, w, h, r) {
+      r = Math.max(0, Math.min(r, w / 2, h / 2));
+      g.beginPath();
+      g.moveTo(x + r, y);
+      g.arcTo(x + w, y, x + w, y + h, r);
+      g.arcTo(x + w, y + h, x, y + h, r);
+      g.arcTo(x, y + h, x, y, r);
+      g.arcTo(x, y, x + w, y, r);
+      g.closePath();
+    }
+    _drawMosaic(g, w, h, items, o = {}) {
+      const theme = this.theme;
+      g.save();
+      g.fillStyle = theme.paper;
+      g.fillRect(0, 0, w, h);
+      const glow = g.createRadialGradient(w * 0.5, h * 0.14, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+      glow.addColorStop(0, theme.dark ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.6)');
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = glow;
+      g.fillRect(0, 0, w, h);
+      const pad = Math.round(Math.min(w, h) * (o.pad == null ? 0.05 : o.pad));
+      const showLabels = o.labels !== false;
+      const showCounts = o.counts !== false;
+      let top = pad;
+      const owner = this.opts.owner;
+      if (owner && o.header !== false) {
+        const hs = Math.max(14, Math.round(Math.min(w, h) * 0.04));
+        g.fillStyle = theme.ink;
+        g.textAlign = 'left';
+        g.textBaseline = 'top';
+        g.font = '600 ' + hs + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        g.fillText('@' + (owner.handle || '') + ' 的互动拼图', pad, top);
+        g.textAlign = 'right';
+        g.fillStyle = theme.accent;
+        g.font = '600 ' + Math.max(12, Math.round(hs * 0.78)) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        g.fillText(items.length + ' 人', w - pad, top + hs * 0.2);
+        top += Math.round(hs * 1.85);
+      }
+      const n = items.length;
+      if (!n) { g.restore(); return []; }
+      const cols = Math.max(1, Math.min(n, o.cols || Math.ceil(Math.sqrt(n * (w / h) * 1.1))));
+      const rows = Math.ceil(n / cols);
+      const gap = Math.round(Math.min(w, h) * clamp(o.gap == null ? 0.028 : o.gap, 0, 0.1));
+      const availW = w - pad * 2;
+      const availH = h - top - pad;
+      const labelUnit = showLabels ? (showCounts ? 0.082 : 0.05) : 0;
+      let cw = (availW - gap * (cols - 1)) / cols;
+      const maxCw = ((availH - gap * (rows - 1)) / rows) / (1 + labelUnit);
+      if (cw > maxCw) cw = maxCw;
+      if (cw <= 2) { g.restore(); return []; }
+      const labelH = cw * labelUnit;
+      const cellH = cw + labelH;
+      const gridW = cols * cw + (cols - 1) * gap;
+      const gridH = rows * cellH + (rows - 1) * gap;
+      const x0 = pad + (availW - gridW) / 2;
+      const y0 = top + Math.max(0, (availH - gridH) / 2);
+      const shape = o.shape || this.opts.mosaicShape || 'rounded';
+      const radius = shape === 'circle' ? cw / 2 : shape === 'square' ? 0 : Math.min(cw * 0.17, cw * 0.17);
+      const ranks = this.opts.showRank ? this._rankMap() : null;
+      const painted = [];
+      items.forEach((p, i) => {
+        const col = i % cols, row = Math.floor(i / cols);
+        const cx = x0 + col * (cw + gap) + cw / 2;
+        const cy = y0 + row * (cellH + gap) + cw / 2;
+        const rad = cw / 2;
+        g.save();
+        g.shadowColor = 'rgba(40,30,15,.20)';
+        g.shadowBlur = cw * 0.09;
+        g.shadowOffsetY = cw * 0.03;
+        if (shape === 'circle') { g.beginPath(); g.arc(cx, cy, rad, 0, TAU); }
+        else this._mosaicRound(g, cx - rad, cy - rad, cw, cw, radius);
+        g.fillStyle = theme.tile || theme.paper;
+        g.fill();
+        g.restore();
+        g.save();
+        if (shape === 'circle') { g.beginPath(); g.arc(cx, cy, rad, 0, TAU); }
+        else this._mosaicRound(g, cx - rad, cy - rad, cw, cw, radius);
+        g.clip();
+        const img = p.image || (p.sprite && p.sprite[0]);
+        if (img) {
+          const iw = img.naturalWidth || img.width || 1, ih = img.naturalHeight || img.height || 1;
+          const side = Math.min(iw, ih);
+          try { g.drawImage(img, (iw - side) / 2, (ih - side) / 2, side, side, cx - rad, cy - rad, cw, cw); }
+          catch (e) { /* 图片尚未就绪时留底色 */ }
+        } else {
+          g.fillStyle = theme.tile || theme.paper;
+          g.fillRect(cx - rad, cy - rad, cw, cw);
+          g.fillStyle = mixHex(this.groupColor.get(p.group) || theme.accent, theme.tile || '#fffdf9', 0.45);
+          g.beginPath();
+          g.arc(cx, cy - cw * 0.12, cw * 0.16, 0, TAU);
+          g.fill();
+          g.beginPath();
+          g.ellipse(cx, cy + cw * 0.34, cw * 0.30, cw * 0.22, 0, Math.PI, TAU);
+          g.fill();
+        }
+        g.restore();
+        const rank = ranks ? (ranks.get(p) || 0) : 0;
+        const gold = !!(ranks && rank >= 1 && rank <= 3);
+        g.save();
+        g.lineWidth = Math.max(1.5, cw * 0.03);
+        g.strokeStyle = gold ? '#e0aa4b' : (this.groupColor.get(p.group) || theme.accent);
+        if (shape === 'circle') { g.beginPath(); g.arc(cx, cy, Math.max(1, rad - g.lineWidth / 2), 0, TAU); }
+        else { const lw = g.lineWidth; g.beginPath(); const rr = Math.max(0, radius - lw / 2); const x = cx - rad + lw / 2, y = cy - rad + lw / 2, sz = cw - lw; g.moveTo(x + rr, y); g.arcTo(x + sz, y, x + sz, y + sz, rr); g.arcTo(x + sz, y + sz, x, y + sz, rr); g.arcTo(x, y + sz, x, y, rr); g.arcTo(x, y, x + sz, y, rr); g.closePath(); }
+        g.stroke();
+        g.restore();
+        painted.push({ p, px: cx, py: cy, z: 1, radius: rad, edge: 1, dx: 1, dy: 1, sh: 0, rank, gold });
+        if (showLabels) {
+          let ty = cy + rad + Math.max(2, cw * 0.055);
+          const fs = Math.max(11, Math.min(cw * 0.135, labelH * 0.52));
+          g.textAlign = 'center';
+          g.textBaseline = 'top';
+          g.fillStyle = theme.dark ? '#f5efe0' : '#2b2417';
+          g.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+          g.fillText(this._shortName(p.name || p.handle || '', cols > 7 ? 8 : 11), cx, ty);
+          if (showCounts) {
+            ty += fs * 1.2;
+            g.fillStyle = theme.accent;
+            g.font = '600 ' + Math.max(10, fs * 0.82).toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+            g.fillText(this._fmtScore(p.value) + ' 分', cx, ty);
+          }
+        }
+      });
+      g.restore();
+      return painted;
+    }
+    _renderMosaic(c) {
+      const w = this.W, h = this.H;
+      c.clearRect(0, 0, w, h);
+      c.save();
+      c.fillStyle = this.theme.paper;
+      c.fillRect(0, 0, w, h);
+      const ratio = this._ratioOf(this.opts.mosaicRatio);
+      const m = Math.max(8, Math.min(w, h) * 0.04);
+      let pw = w - m * 2, ph = pw * ratio[1] / ratio[0];
+      if (ph > h - m * 2) { ph = h - m * 2; pw = ph * ratio[0] / ratio[1]; }
+      const px = (w - pw) / 2, py = (h - ph) / 2;
+      c.save();
+      c.shadowColor = 'rgba(50,35,15,.18)';
+      c.shadowBlur = 26;
+      c.shadowOffsetY = 8;
+      this._mosaicRound(c, px, py, pw, ph, 18);
+      c.fillStyle = this.theme.paper;
+      c.fill();
+      c.restore();
+      c.save();
+      this._mosaicRound(c, px, py, pw, ph, 18);
+      c.clip();
+      c.translate(px, py);
+      const items = this.view.slice().sort((a, b) => b.value - a.value);
+      const painted = this._drawMosaic(c, pw, ph, items, {
+        gap: clamp((this.opts.mosaicGap == null ? 12 : this.opts.mosaicGap) / 420, 0, 0.1),
+        labels: this.opts.showLabels === true,
+        counts: this.opts.showCounts === true,
+        shape: this.opts.mosaicShape || 'rounded',
+        cols: this.opts.mosaicCols || undefined,
+      });
+      c.restore();
+      this.painted = (painted || []).map(o => Object.assign({}, o, { px: o.px + px, py: o.py + py }));
+      c.restore();
+    }
+    _mosaicCanvas(scale) {
+      const ratio = this._ratioOf(this.opts.mosaicRatio);
+      const width = Math.max(600, Math.round(800 * (scale || 2)));
+      const height = Math.round(width * ratio[1] / ratio[0]);
+      const c = document.createElement('canvas');
+      c.width = width;
+      c.height = height;
+      const g = c.getContext('2d');
+      const items = this.view.slice().sort((a, b) => b.value - a.value);
+      this._drawMosaic(g, width, height, items, {
+        gap: clamp((this.opts.mosaicGap == null ? 12 : this.opts.mosaicGap) / 420, 0, 0.1),
+        labels: this.opts.showLabels === true,
+        counts: this.opts.showCounts === true,
+        shape: this.opts.mosaicShape || 'rounded',
+        cols: this.opts.mosaicCols || undefined,
+      });
+      return c;
+    }
+    exportMosaic(opts = {}) {
+      const name = (opts.filename || 'avatar-mosaic') + '.png';
+      try {
+        const ratio = this._ratioOf(opts.ratio || this.opts.mosaicRatio);
+        const width = Math.max(600, Math.min(4096, opts.width || 1600));
+        const height = Math.round(width * ratio[1] / ratio[0]);
+        const c = document.createElement('canvas');
+        c.width = width;
+        c.height = height;
+        const g = c.getContext('2d');
+        const items = (opts.items || this.view).slice().sort((a, b) => b.value - a.value);
+        this._drawMosaic(g, width, height, items, {
+          gap: clamp((opts.gap == null ? this.opts.mosaicGap : opts.gap) / 420, 0, 0.1),
+          labels: opts.labels !== false && this.opts.showLabels === true,
+          counts: opts.counts !== false && this.opts.showCounts === true,
+          shape: opts.shape || this.opts.mosaicShape || 'rounded',
+          cols: opts.cols || this.opts.mosaicCols || undefined,
+        });
+        const url = c.toDataURL('image/png');
+        if (opts.download !== false) {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }
+        if (opts.returnDataUrl || opts.download === false) return url;
+      } catch (err) {
+        this._exportError(err);
+      }
+      return null;
+    }
+
     /* ── 导出 ── */
-    exportPNG(opts = {}) {
-      const scale = 2;
+    _composePNG(scale) {
+      if (this.opts.layoutMode === 'mosaic') return this._mosaicCanvas(scale);
       const w = this.W, h = this.H;
       const c = document.createElement('canvas');
       c.width = Math.round(w * scale);
@@ -2625,24 +2888,44 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       g.fillRect(0, 0, w, h);
       g.drawImage(this.sky, 0, 0, w, h);
       g.drawImage(this.canvas, 0, 0, w, h);
+      return c;
+    }
+
+    exportPNG(opts = {}) {
       const name = (opts.filename || 'avatar-sphere') + '.png';
       try {
+        const c = this._composePNG(opts.scale || 2);
         const url = c.toDataURL('image/png');
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        if (opts.returnDataUrl) return url;
+        if (opts.download !== false) {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }
+        if (opts.returnDataUrl || opts.download === false) return url;
       } catch (err) {
-        this.toast.textContent = this.labels.noCors;
-        this.toast.hidden = false;
-        this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
+        this._exportError(err);
       }
       return null;
     }
 
+    /* 返回 PNG Blob，供复制图片 / 分享使用；受 CORS 污染时返回 null */
+    exportBlob(opts = {}) {
+      return new Promise(resolve => {
+        let c;
+        try { c = this._composePNG(opts.scale || 2); } catch (err) { this._exportError(err); resolve(null); return; }
+        try {
+          c.toBlob(blob => { if (!blob) this._exportError(new Error('EMPTY_PNG')); resolve(blob || null); }, 'image/png');
+        } catch (err) { this._exportError(err); resolve(null); }
+      });
+    }
+
+    _exportError(err) {
+      if (this.toast) { this.toast.textContent = this.labels.noCors; this.toast.hidden = false; }
+      this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
+    }
     /* 录制视频：按当前缩放与当前朝向，完整滚一圈（偏航 2π + 俯仰摆动，首尾姿态相同，可循环）。
        返回 Promise<Blob|null>。opts: { duration, fps, scale, bitsPerSecond, onProgress } */
     exportVideo(opts = {}) {
@@ -2658,7 +2941,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       const duration = opts.duration || clamp((TAU / Math.max(0.02, this.opts.sweep)) * 0.25, 5, 24);
       const count = Math.max(2, Math.round(duration * fps));
       const scale = opts.scale || 2;
-      const q0 = this.orientation.slice(), zoom = this.zoom;
+      const q0 = this.orientation.slice(), zoom = this.zoom, prevRingSpin = this.ringSpin;
       const c = document.createElement('canvas');
       c.width = Math.max(2, Math.round(this.W * scale / 2) * 2);
       c.height = Math.max(2, Math.round(this.H * scale / 2) * 2);
@@ -2680,7 +2963,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         for (let i = 0; i < count; i++) {
           if (failure || this.destroyed) throw failure || new Error('DESTROYED');
           const t = i / (count - 1), yaw = TAU * t;
-          if (this.opts.layoutMode === 'rings') this.ringSpin = i === count - 1 ? 0 : TAU * t;
+          if (this.opts.layoutMode === 'rings') this.ringSpin = i === count - 1 ? prevRingSpin : prevRingSpin + TAU * t;
           else this.orientation = i === count - 1 ? q0 : qMul(qMul(qAxis(1, 0, 0, .55 * Math.sin(2 * yaw)), qAxis(0, 1, 0, yaw)), q0);
           this.zoom = zoom;
           this._render();
@@ -2701,6 +2984,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         if (encoder && encoder.state !== 'closed') encoder.close();
         this.orientation = q0;
         this.zoom = zoom;
+        this.ringSpin = prevRingSpin;
         this._recording = false;
         this.dirty = true;
       }
@@ -2759,6 +3043,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         document.body.appendChild(c);
         const g = c.getContext('2d');
         const q0 = this.orientation.slice();
+        const zoom = this.zoom;
+        const prevRingSpin = this.ringSpin;
         const prevRun = this.run;
         this._recording = true;
         this.focus = null;
@@ -2789,6 +3075,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         const finish = (ok) => {
           this._recording = false;
           this.orientation = q0;
+          this.zoom = zoom;
+          this.ringSpin = prevRingSpin;
           this.run = prevRun;
           this.dirty = true;
           try { stream.getTracks().forEach(t => t.stop()); } catch (e) { /* 忽略 */ }
@@ -2817,7 +3105,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
           const yaw = TAU * t;
           const pitch = 0.55 * Math.sin(2 * yaw);
           const path = qMul(qAxis(1, 0, 0, pitch), qAxis(0, 1, 0, yaw));
-          if (this.opts.layoutMode === 'rings') this.ringSpin = t >= 1 ? 0 : TAU * t;
+          this.zoom = zoom;
+          if (this.opts.layoutMode === 'rings') this.ringSpin = t >= 1 ? prevRingSpin : prevRingSpin + TAU * t;
           else this.orientation = qMul(path, q0);
           this._render();
           draw();
@@ -2826,7 +3115,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
             requestAnimationFrame(tick);
           } else {
             this.orientation = q0;
-            this.ringSpin = 0;
+            this.zoom = zoom;
+            this.ringSpin = prevRingSpin;
             this._render();
             draw();
             setTimeout(() => { try { rec.stop(); } catch (e) { finish(false); } }, 120);
@@ -2874,12 +3164,23 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         })();
       });
 
+      const total = Math.max(1, queue.length);
+      let done = 0;
+      const emit = () => {
+        this.host.dispatchEvent(new CustomEvent('sphere:progress', {
+          detail: { phase: 'sprites', done, total: queue.length, percent: done / total }
+        }));
+      };
+      emit();
       let cursor = 0;
       const worker = async () => {
         while (cursor < queue.length) {
           const p = queue[cursor++];
           const img = p.avatar ? await load(p.avatar) : null;
+          p.image = img || null;
           p.sprite = avatarTile(img, p, theme);
+          done++;
+          emit();
         }
       };
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
@@ -2892,6 +3193,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       } else {
         this.ownerSprite = null;
       }
+      done = total;
+      emit();
       this.host.classList.add('is-ready');
       this.host.dispatchEvent(new CustomEvent('sphere:ready', { detail: this.stats() }));
       if (this.opts.onReady) this.opts.onReady(this.stats());
@@ -2944,7 +3247,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   var W = { reply: 3, quote: 2, mention: 1.5, repost: 1 };
   var DAY = 86400;
   var TOP_OPTIONS = [8, 24, 50, 0]; // 0 = 全部
-  var VIEWS = [['sphere', '星球'], ['rings', '圆环']];
+  var VIEWS = [['sphere', '星球'], ['rings', '圆环'], ['mosaic', '拼图']];
   var PALETTES = [['light', '奶油', '#f4efe2'], ['dark', '墨夜', '#2f2f2c'], ['forest', '深林', '#174032'], ['sun', '暖阳', '#f6c987'], ['ocean', '海盐', '#bfdde8'], ['rose', '玫瑰', '#efc9bb']];
   var GROUPS = { mutual: '双向互动', sent: '我发出的', received: '对方发来的' };
   var $ = function (id) { return document.getElementById(id); };
@@ -2957,8 +3260,12 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   var videoBusy = false;
   var lastQuery = '';
   var retryBtn = $('retry');
-  var current = null; // { handle, people, profile, scanned, exclude:Set }
-  var prefs = { topN: 24, view: 'sphere', palette: 'light', showLabels: true, showCounts: true, showRank: true };
+  var progressEl = $('progress'), progressFill = $('progressFill'), progressPct = $('progressPct');
+  var progressActive = false, progressValue = 0, progressHideTimer = 0;
+  var refreshBtn = $('refresh'), copyBtn = $('copyImage'), postBtn = $('postX');
+  var dataMetaEl = $('dataMeta'), mosaicOptEl = $('mosaicOpt'), mosaicRatioEl = $('mosaicRatio'), mosaicGapEl = $('mosaicGap');
+  var current = null; // { handle, people, profile, scanned, exclude:Set, fetchedAt, partial, fromCache, snapshot }
+  var prefs = { topN: 24, view: 'sphere', palette: 'light', showLabels: true, showCounts: true, showRank: true, mosaicRatio: '1:1', mosaicGap: 12, mosaicShape: 'rounded' };
   var pendingExclude = [];
 
   var ball = new AvatarSphere('#ball', {
@@ -2979,6 +3286,19 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   });
   window.ball = ball;
 
+  ball.host.addEventListener('sphere:progress', function (e) {
+    if (!progressActive) return;
+    var d = e.detail || {};
+    if (d.phase === 'sprites') {
+      var t = Math.max(0, Math.min(1, Number(d.percent) || 0));
+      setProgress(62 + t * 38);
+    }
+  });
+  ball.host.addEventListener('sphere:ready', function () {
+    if (!progressActive) return;
+    finishProgress(700);
+  });
+
   function fmt(n) {
     n = Number(n) || 0;
     return n.toLocaleString('en-US');
@@ -2986,6 +3306,137 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   function say(text, bad) {
     statusEl.textContent = text || '';
     statusEl.className = 'status' + (bad ? ' is-bad' : '');
+  }
+  function setProgress(p) {
+    p = Math.max(0, Math.min(100, Math.round(Number(p) || 0)));
+    progressValue = p;
+    if (!progressEl) return;
+    progressEl.hidden = false;
+    progressEl.setAttribute('aria-valuenow', String(p));
+    if (progressFill) progressFill.style.width = p + '%';
+    if (progressPct) progressPct.textContent = p + '%';
+  }
+  function hideProgress() {
+    if (progressEl) progressEl.hidden = true;
+  }
+  function finishProgress(delay) {
+    progressActive = false;
+    setProgress(100);
+    clearTimeout(progressHideTimer);
+    progressHideTimer = setTimeout(hideProgress, delay == null ? 700 : delay);
+  }
+  function resetProgress() {
+    progressActive = false;
+    clearTimeout(progressHideTimer);
+    hideProgress();
+    progressValue = 0;
+  }
+  function fmtTime(ts) {
+    if (!ts) return '—';
+    var d = new Date(ts);
+    function p(n) { return n < 10 ? '0' + n : '' + n; }
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function b64urlEncode(bytes) {
+    var bin = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64urlDecode(str) {
+    var s = String(str).replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s);
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  async function encodeSnapshot(obj) {
+    var bytes = new TextEncoder().encode(JSON.stringify(obj));
+    if (typeof CompressionStream !== 'undefined') {
+      try {
+        var stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+        var buf = await new Response(stream).arrayBuffer();
+        return 'z' + b64urlEncode(new Uint8Array(buf));
+      } catch (e) { /* 回退到未压缩 */ }
+    }
+    return 'p' + b64urlEncode(bytes);
+  }
+  async function decodeSnapshot(enc) {
+    enc = String(enc || '');
+    var mode = enc[0];
+    var bytes = b64urlDecode(enc.slice(1));
+    if (mode === 'z') {
+      var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      var buf = await new Response(stream).arrayBuffer();
+      bytes = new Uint8Array(buf);
+    } else if (mode !== 'p') {
+      throw new Error('UNKNOWN_FORMAT');
+    }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  function buildSnapshot() {
+    return {
+      v: 1,
+      savedAt: current.snapshot ? current.snapshotAt : Date.now(),
+      handle: current.handle,
+      profile: {
+        name: current.profile && current.profile.name,
+        screen_name: current.profile && current.profile.screen_name,
+        avatar_url: current.profile && current.profile.avatar_url
+      },
+      scanned: current.scanned || 0,
+      fetchedAt: current.fetchedAt || Date.now(),
+      people: current.people.map(function (p) {
+        return { h: p.handle, n: p.name, a: p.avatar, s: p.score, e: p.sent, r: p.received, g: p.group, o: p.nOut || 0, i: p.nIn || 0 };
+      }),
+      prefs: {
+        topN: prefs.topN, view: prefs.view, palette: prefs.palette,
+        showLabels: prefs.showLabels, showCounts: prefs.showCounts, showRank: prefs.showRank,
+        mosaicRatio: prefs.mosaicRatio, mosaicGap: prefs.mosaicGap, mosaicShape: prefs.mosaicShape
+      },
+      exclude: Array.from(current.exclude)
+    };
+  }
+  async function loadSnapshot(enc) {
+    progressActive = false;
+    clearTimeout(progressHideTimer);
+    hideProgress();
+    say('正在打开只读快照…');
+    try {
+      var s = await decodeSnapshot(enc);
+      if (!s || s.v !== 1 || !s.handle || !Array.isArray(s.people)) throw new Error('INVALID_SNAPSHOT');
+      var sp = s.prefs || {};
+      if (sp.topN === 0 || sp.topN === 8 || sp.topN === 24 || sp.topN === 50) prefs.topN = sp.topN;
+      if (sp.view === 'sphere' || sp.view === 'rings' || sp.view === 'mosaic') prefs.view = sp.view;
+      if (PALETTES.some(function (x) { return x[0] === sp.palette; })) prefs.palette = sp.palette;
+      ['showLabels', 'showCounts', 'showRank'].forEach(function (k) { if (typeof sp[k] === 'boolean') prefs[k] = sp[k]; });
+      if (/^\d+:\d+$/.test(sp.mosaicRatio || '')) prefs.mosaicRatio = sp.mosaicRatio;
+      if (typeof sp.mosaicGap === 'number') prefs.mosaicGap = sp.mosaicGap;
+      pendingExclude = (s.exclude || []).slice();
+      var people = s.people.map(function (x) {
+        return {
+          id: x.h, name: x.n || x.h, handle: x.h, avatar: x.a || unavatar(x.h), value: Math.max(0.1, x.s),
+          group: x.g, url: 'https://x.com/' + x.h, score: x.s, sent: x.e, received: x.r, nOut: x.o || 0, nIn: x.i || 0
+        };
+      });
+      input.value = s.handle;
+      lastQuery = s.handle;
+      progressActive = true;
+      setProgress(62);
+      applyData(s.handle, {
+        profile: s.profile || { name: s.handle, screen_name: s.handle, avatar_url: null },
+        people: people, scanned: s.scanned || 0, fetchedAt: s.fetchedAt || s.savedAt,
+        snapshot: true, snapshotAt: s.savedAt || Date.now()
+      });
+      retryBtn.hidden = true;
+      say('只读快照 · 保存于 ' + fmtTime(s.savedAt) + ' · 人员与分数已固定，如需最新数据请输入 handle 重新生成');
+    } catch (err) {
+      resetProgress();
+      say('快照链接无法解析：' + ((err && err.message) || err) + '，已改为实时读取', true);
+      var q = readUrlConfig();
+      input.value = q || 'LogicalMatrix';
+      load(input.value);
+    }
   }
   function cleanHandle(raw) {
     var s = String(raw || '').trim();
@@ -3047,7 +3498,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   /* ── 互动打分（xcircle 公开算法） ── */
   function stripLeadingMentions(text) {
     var s = String(text || '');
-    var m = s.match(/^(?:\s*@[A-Za-z0-9_]{1,32})+/);
+    var m = s.match(/^(?:\s*@[A-Za-z0-9_]{1,32}\s*)+/);
     if (m) s = s.slice(m[0].length);
     return s;
   }
@@ -3084,6 +3535,11 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       if ((!cur.name || cur.name === cur.screen_name) && u.name) cur.name = u.name;
       people.set(k, cur);
     }
+    statuses.forEach(function (s) {
+      if (s.author) remember(s.author);
+      if (s.reposted_by) remember(s.reposted_by);
+      if (s.embed_card && s.embed_card.type === 'tweet' && s.embed_card.author) remember(s.embed_card.author);
+    });
     function push(other, dir, type, time, sid) {
       if (!other) return;
       var k = String(other).toLowerCase();
@@ -3102,6 +3558,17 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       var card = s.embed_card && s.embed_card.type === 'tweet' ? s.embed_card : null;
       var quoted = card && card.author && card.author.screen_name;
       var sid = s.id || '';
+      var reposter = s.reposted_by && s.reposted_by.screen_name;
+      if (reposter) {
+        var rl = String(reposter).toLowerCase();
+        if (rl === tl && !isTarget) {
+          remember(s.author);
+          push(author, 'out', 'repost', time, sid);
+        } else if (isTarget && rl !== tl) {
+          remember(s.reposted_by);
+          push(reposter, 'in', 'repost', time, sid);
+        }
+      }
       if (isTarget) {
         remember(s.author);
         if (replyTo && replyTo.toLowerCase() !== tl) {
@@ -3156,12 +3623,16 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       if (A <= 0 && B <= 0) return;
       var score = (A + B) * (1 + (A > 0 && B > 0 ? Math.min(A, B) / Math.max(A, B) : 0));
       var group = A > 0 && B > 0 ? 'mutual' : (A > 0 ? 'sent' : 'received');
-      var u = people.get(k) || { screen_name: k };
-      var handle = u.screen_name || k;
-      var avatar = u.avatar_url ? String(u.avatar_url).replace('_normal.', '_400x400.') : unavatar(handle);
+      var u = people.get(k);
+      // 只保留真实互动（回复/引用/转发）或能拿到公开资料的账号；正文里误识别的提及视为噪音
+      var real = rec.types.reply || rec.types.quote || rec.types.repost;
+      if (!real && !(u && u.avatar_url)) return;
+      var handle = (u && u.screen_name) || k;
+      var avatar = u && u.avatar_url ? String(u.avatar_url).replace('_normal.', '_400x400.') : unavatar(handle);
+      var displayName = (u && u.name) || handle;
       list.push({
         id: handle,
-        name: u.name || handle,
+        name: displayName,
         handle: handle,
         avatar: avatar,
         value: Math.max(0.1, Math.round(score * 10) / 10),
@@ -3179,7 +3650,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   }
 
   /* ── 抓取：profile + 时间线（含回复、线程），最多 3 页 ── */
-  function fetchStatuses(base) {
+  function fetchStatuses(base, onPage) {
     var pages = [];
     function page(cursor, depth) {
       var url = base + '/statuses?count=100&with_replies=1&groupthreads=1' +
@@ -3187,6 +3658,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       return apiRetry(url, 2).then(function (d) {
         var res = d.results || [];
         pages.push(res);
+        if (onPage) onPage(pages.length);
         var bottom = d.cursor && d.cursor.bottom;
         if (bottom && depth < 2 && res.length) {
           return page(bottom, depth + 1).catch(function () { return pages; });
@@ -3203,11 +3675,26 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       if (!raw) return null;
       var c = JSON.parse(raw);
       if (!c || !c.handle || c.handle.toLowerCase() !== handle.toLowerCase()) return null;
-      return { data: c.data, fresh: Date.now() - c.t <= CACHE_TTL };
+      return { data: c.data, fresh: Date.now() - c.t <= CACHE_TTL, t: c.t };
     } catch (e) { return null; }
   }
   function writeCache(handle, data) {
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ handle: handle, t: Date.now(), data: data })); } catch (e) { /* 忽略 */ }
+  }
+
+  function renderDataMeta() {
+    if (!dataMetaEl) return;
+    if (!current) { dataMetaEl.textContent = ''; return; }
+    var parts = [];
+    if (current.snapshot) {
+      parts.push('只读快照 · 保存于 ' + fmtTime(current.snapshotAt));
+    } else {
+      parts.push('更新于 ' + fmtTime(current.fetchedAt));
+      if (current.scanned) parts.push('样本 ' + current.scanned + ' 条');
+      if (current.fromCache) parts.push('本地缓存');
+      if (current.partial) parts.push('部分数据');
+    }
+    dataMetaEl.textContent = parts.join(' · ');
   }
 
   function renderProfile(profile) {
@@ -3260,6 +3747,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       cnt.textContent = counts[d[0]];
       b.appendChild(cnt);
       b.addEventListener('click', function () {
+        if (videoBusy) return;
         ball.filter(ball.filterKey === d[0] ? 'all' : d[0]);
         renderLegend(list);
       });
@@ -3275,6 +3763,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       b.textContent = n > 0 ? n + ' 人' : '全部';
       b.setAttribute('aria-pressed', String(prefs.topN === n));
       b.addEventListener('click', function () {
+        if (videoBusy) return;
         if (prefs.topN === n) return;
         prefs.topN = n;
         showList();
@@ -3292,6 +3781,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       b.textContent = v[1];
       b.setAttribute('aria-pressed', String(prefs.view === v[0]));
       b.addEventListener('click', function () {
+        if (videoBusy) return;
         if (prefs.view === v[0]) return;
         prefs.view = v[0];
         ball.setLayout(prefs.view);
@@ -3315,9 +3805,13 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     $('tglLabels').setAttribute('aria-pressed', String(prefs.showLabels));
     $('tglCounts').setAttribute('aria-pressed', String(prefs.showCounts));
     $('tglRank').setAttribute('aria-pressed', String(prefs.showRank));
+    if (mosaicOptEl) mosaicOptEl.hidden = prefs.view !== 'mosaic';
+    if (mosaicRatioEl) mosaicRatioEl.value = prefs.mosaicRatio;
+    if (mosaicGapEl) mosaicGapEl.value = String(prefs.mosaicGap);
   }
 
   function setPalette(name) {
+    if (videoBusy) return;
     prefs.palette = name;
     document.body.dataset.palette = name;
     ball.setTheme(name);
@@ -3340,6 +3834,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       var cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = !out;
+      cb.disabled = !!current.snapshot;
       cb.setAttribute('aria-label', '包含 @' + p.handle);
       cb.addEventListener('click', function (e) { e.stopPropagation(); });
       cb.addEventListener('change', function () { toggleExclude(k); });
@@ -3363,6 +3858,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   }
 
   function toggleExclude(k) {
+    if (!current || current.snapshot) { if (current && current.snapshot) say('只读快照不能修改人员选择；请输入 handle 重新生成', true); return; }
+    if (videoBusy) return;
     if (current.exclude.has(k)) current.exclude.delete(k); else current.exclude.add(k);
     showList(true);
     syncUrl();
@@ -3371,19 +3868,25 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   function showList(keepView) {
     if (!current) return;
     var list = visibleList();
+    var viewName = { sphere: '星球', rings: '圆环', mosaic: '拼图' }[prefs.view] || '星球';
     ball.opts.layoutMode = prefs.view;
     ball.opts.showLabels = prefs.showLabels;
     ball.opts.showCounts = prefs.showCounts;
     ball.opts.showRank = prefs.showRank;
+    ball.opts.mosaicRatio = prefs.mosaicRatio;
+    ball.opts.mosaicGap = prefs.mosaicGap;
+    ball.opts.mosaicShape = prefs.mosaicShape;
     ball.filterKey = 'all';
     ball.setItems(list);
     if (!keepView) ball.reset(true);
     stageEl.classList.toggle('is-rings', prefs.view === 'rings');
+    stageEl.classList.toggle('is-mosaic', prefs.view === 'mosaic');
     renderLegend(list);
     renderTopN();
     renderRoster(list);
     renderControls();
-    say('@' + current.handle + '：共 ' + current.people.length + ' 人互动，当前' + (prefs.view === 'rings' ? '圆环' : '星球') + '展示 ' + list.length + ' 人 · 点击头像看详情');
+    renderDataMeta();
+    say('@' + current.handle + '：共 ' + current.people.length + ' 人互动，当前' + viewName + '展示 ' + list.length + ' 人 · 点击头像看详情');
   }
 
   function applyData(handle, data) {
@@ -3394,7 +3897,12 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       if (k && people.some(function (p) { return p.handle.toLowerCase() === k; })) ex.add(k);
     });
     pendingExclude = [];
-    current = { handle: handle, people: people, profile: data.profile, scanned: data.scanned || 0, exclude: ex };
+    current = {
+      handle: handle, people: people, profile: data.profile,
+      scanned: data.scanned || 0, exclude: ex,
+      fetchedAt: data.fetchedAt || Date.now(), partial: !!data.partial, fromCache: !!data.fromCache,
+      snapshot: !!data.snapshot, snapshotAt: data.snapshotAt || data.fetchedAt || Date.now()
+    };
     document.body.dataset.palette = prefs.palette;
     ball.opts.theme = prefs.palette;
     ball.theme = ball._theme();
@@ -3404,12 +3912,14 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     var ownerAvatar = prof.avatar_url ? String(prof.avatar_url).replace('_normal.', '_400x400.') : unavatar(ownerHandle);
     ball.opts.owner = { name: prof.name || handle, handle: ownerHandle, avatar: ownerAvatar };
     renderProfile(data.profile);
+    renderDataMeta();
     showList();
     syncUrl();
     document.title = '@' + handle + ' 的互动星球';
   }
 
-  function load(raw) {
+  function load(raw, opts) {
+    opts = opts || {};
     var handle = cleanHandle(raw);
     if (!/^[A-Za-z0-9_]{1,32}$/.test(handle)) {
       say('handle 只能包含字母、数字、下划线', true);
@@ -3419,25 +3929,32 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     input.value = handle;
     loading = true;
     goBtn.disabled = true;
+    refreshBtn.disabled = true;
     lastQuery = handle;
     retryBtn.hidden = true;
+    progressActive = true;
+    clearTimeout(progressHideTimer);
+    setProgress(4);
     say('正在拉取 @' + handle + ' 的公开帖子与互动…');
 
     var cached = readCache(handle);
-    if (cached && cached.fresh && cached.data && cached.data.people && cached.data.people.length) {
+    if (!opts.force && cached && cached.fresh && cached.data && cached.data.people && cached.data.people.length) {
       try {
-        applyData(handle, cached.data);
-        say('已从本地缓存载入 @' + handle + '（10 分钟内不重复请求）');
-        loading = false; goBtn.disabled = false;
+        setProgress(62);
+        applyData(handle, Object.assign({}, cached.data, { fromCache: true }));
+        say('已从本地缓存载入 @' + handle + '（10 分钟内不重复请求，点「刷新」可强制更新）');
+        loading = false; goBtn.disabled = false; refreshBtn.disabled = false;
         return;
       } catch (e) { /* 缓存坏了就走网络 */ }
     }
 
+    setProgress(8);
     var base = API + encodeURIComponent(handle);
     Promise.allSettled([
-      apiRetry(base, 1),
-      fetchStatuses(base)
+      apiRetry(base, 1).then(function (v) { setProgress(Math.max(progressValue, 20)); return v; }),
+      fetchStatuses(base, function (count) { setProgress(Math.max(progressValue, Math.min(56, 20 + count * 12))); })
     ]).then(function (r) {
+      setProgress(Math.max(progressValue, 60));
       var prof = r[0], pages = r[1];
       var statuses = pages.status === 'fulfilled' ? flattenStatuses(pages.value) : [];
       var profile = prof.status === 'fulfilled'
@@ -3448,17 +3965,19 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       if (!people.length) {
         throw prof.status !== 'fulfilled' ? prof.reason : new Error('NO_EVENTS');
       }
-      var data = { profile: profile, people: people, scanned: statuses.length };
+      var partial = prof.status !== 'fulfilled' || pages.status !== 'fulfilled';
+      var data = { profile: profile, people: people, scanned: statuses.length, fetchedAt: Date.now(), partial: partial };
+      setProgress(62);
       applyData(handle, data);
       writeCache(handle, data);
-      var partial = prof.status !== 'fulfilled' || pages.status !== 'fulfilled';
       if (partial) say('部分数据没拉到（fxtwitter 限流或上游 404），已展示拿到的 ' + people.length + ' 人互动', true);
       retryBtn.hidden = !partial;
     }).catch(function (err) {
+      resetProgress();
       if (cached && cached.data && cached.data.people && cached.data.people.length) {
         try {
-          applyData(handle, cached.data);
-          say('fxtwitter 暂时不可用，已展示本地缓存 · ' + friendly(err, handle), true);
+          applyData(handle, Object.assign({}, cached.data, { fromCache: true }));
+          say('fxtwitter 暂时不可用，已展示本地缓存（' + fmtTime(cached.data.fetchedAt || cached.t) + '）· ' + friendly(err, handle), true);
           retryBtn.hidden = false;
           return;
         } catch (e) { /* 走下面的错误提示 */ }
@@ -3468,11 +3987,12 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     }).then(function () {
       loading = false;
       goBtn.disabled = false;
+      refreshBtn.disabled = false;
     });
   }
 
   function syncUrl() {
-    if (!current) return;
+    if (!current || current.snapshot) return;
     var p = new URLSearchParams();
     p.set('u', current.handle);
     p.set('n', String(prefs.topN));
@@ -3481,6 +4001,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     p.set('l', prefs.showLabels ? '1' : '0');
     p.set('c', prefs.showCounts ? '1' : '0');
     p.set('r', prefs.showRank ? '1' : '0');
+    p.set('mr', prefs.mosaicRatio);
+    p.set('mg', String(prefs.mosaicGap));
     if (current.exclude.size) p.set('x', Array.from(current.exclude).join(','));
     try { history.replaceState(null, '', '?' + p.toString()); } catch (err) { /* 忽略 */ }
   }
@@ -3490,7 +4012,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     var n = parseInt(p.get('n'), 10);
     if (n === 0 || n === 8 || n === 24 || n === 50) prefs.topN = n;
     var v = p.get('v');
-    if (v === 'sphere' || v === 'rings') prefs.view = v;
+    if (v === 'sphere' || v === 'rings' || v === 'mosaic') prefs.view = v;
     var pal = p.get('p');
     if (PALETTES.some(function (x) { return x[0] === pal; })) prefs.palette = pal;
     ['l', 'showLabels', 'c', 'showCounts', 'r', 'showRank'].forEach(function (k) {
@@ -3501,6 +4023,10 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         if (k === 'r') prefs.showRank = val === '1';
       }
     });
+    var mr = p.get('mr');
+    if (/^\d+:\d+$/.test(mr || '')) prefs.mosaicRatio = mr;
+    var mg = parseInt(p.get('mg'), 10);
+    if (!isNaN(mg) && mg >= 0 && mg <= 30) prefs.mosaicGap = mg;
     if (p.get('x')) pendingExclude = p.get('x').split(',');
     return p.get('u');
   }
@@ -3511,6 +4037,25 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     load(input.value);
   });
   retryBtn.addEventListener('click', function () { if (!loading) load(lastQuery || input.value); });
+  refreshBtn.addEventListener('click', function () {
+    if (current && current.snapshot) { say('只读快照不能刷新；请输入 handle 重新生成', true); return; }
+    if (loading || videoBusy) return;
+    load(lastQuery || input.value, { force: true });
+  });
+  if (mosaicRatioEl) mosaicRatioEl.addEventListener('change', function () {
+    if (videoBusy) { mosaicRatioEl.value = prefs.mosaicRatio; return; }
+    prefs.mosaicRatio = mosaicRatioEl.value;
+    ball.opts.mosaicRatio = prefs.mosaicRatio;
+    ball.dirty = true;
+    syncUrl();
+  });
+  if (mosaicGapEl) mosaicGapEl.addEventListener('input', function () {
+    if (videoBusy) return;
+    prefs.mosaicGap = Number(mosaicGapEl.value) || 0;
+    ball.opts.mosaicGap = prefs.mosaicGap;
+    ball.dirty = true;
+  });
+  if (mosaicGapEl) mosaicGapEl.addEventListener('change', function () { syncUrl(); });
 
   playBtn.addEventListener('click', function () { ball.play(); });
   ball.host.addEventListener('sphere:play', function (e) {
@@ -3520,6 +4065,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   });
 
   function applySpeed() {
+    if (videoBusy) return;
     var v = Number(speedEl.value) || 0;
     ball.opts.sweep = 0.1 * v;
     speedOut.textContent = v.toFixed(1) + '×';
@@ -3533,6 +4079,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
 
   [['tglLabels', 'showLabels'], ['tglCounts', 'showCounts'], ['tglRank', 'showRank']].forEach(function (pair) {
     $(pair[0]).addEventListener('click', function () {
+      if (videoBusy) return;
       prefs[pair[1]] = !prefs[pair[1]];
       ball.opts[pair[1]] = prefs[pair[1]];
       ball.dirty = true;
@@ -3542,16 +4089,52 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   });
 
   $('share').addEventListener('click', function () {
+    if (!current || videoBusy) return;
+    say('正在生成只读快照链接…');
+    encodeSnapshot(buildSnapshot()).then(function (enc) {
+      var link = location.origin + location.pathname + '#s=' + enc;
+      function done(ok) {
+        if (ok) say('只读快照链接已复制（' + enc.length + ' 字符）· 打开后不请求接口，显示保存时的固定数据');
+        else { try { window.prompt('复制只读快照链接：', link); } catch (e) {} say('自动复制失败，已弹出链接供手动复制', true); }
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(function () { done(true); }, function () { done(false); });
+      } else done(false);
+    }).catch(function (err) {
+      say('生成快照失败：' + ((err && err.message) || err), true);
+    });
+  });
+
+  if (copyBtn) copyBtn.addEventListener('click', function () {
+    if (!current || videoBusy) return;
+    if (!navigator.clipboard || !navigator.clipboard.write || typeof ClipboardItem === 'undefined') {
+      say('当前浏览器不支持复制图片，请使用「下载图片」', true);
+      return;
+    }
+    say('正在生成图片…');
+    ball.exportBlob({ scale: 2 }).then(function (blob) {
+      if (!blob) { say('图片生成失败（可能有跨域头像污染画布），请使用「下载图片」', true); return; }
+      return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(function () {
+        say('图片已复制到剪贴板，可直接粘贴到 X 或聊天窗口（' + Math.round(blob.size / 1024) + ' KB）');
+      });
+    }).catch(function (err) {
+      say('复制图片失败（浏览器可能要求页面在前台或授予剪贴板权限），请改用「下载图片」：' + ((err && err.message) || err), true);
+    });
+  });
+
+  if (postBtn) postBtn.addEventListener('click', function () {
+    if (!current || videoBusy) return;
     syncUrl();
-    var link = location.href;
-    function done(ok) { say(ok ? '分享链接已复制：' + link : '复制失败，请直接复制地址栏：' + link, !ok); }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(link).then(function () { done(true); }, function () { done(false); });
-    } else done(false);
+    var text = '我的 X 互动星球 @' + ((current.profile && current.profile.screen_name) || current.handle);
+    var intent = 'https://x.com/intent/post?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(location.href);
+    window.open(intent, '_blank', 'noopener');
+    say('已打开 X 发帖界面，由你决定是否发布；图片可先点「复制图片」再粘贴到帖子里');
   });
 
   $('download').addEventListener('click', function () {
-    var name = (current && current.handle ? current.handle : 'sphere') + '-orbit.png';
+    if (videoBusy || !current) return;
+    var isMosaic = prefs.view === 'mosaic';
+    var name = (current && current.handle ? current.handle : 'sphere') + (isMosaic ? '-mosaic.png' : '-orbit.png');
     var url = ball.exportPNG({ filename: name, returnDataUrl: true });
     if (!url) return;
     var a = document.createElement('a');
@@ -3565,13 +4148,19 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   /* 视频：按当前缩放与当前朝向完整滚一圈，首尾一致可循环 */
   $('downloadVideo').addEventListener('click', function () {
     if (videoBusy || loading || !current || !current.people.length) return;
+    if (prefs.view === 'mosaic') { say('拼图视图请使用「下载图片」导出海报', true); return; }
     var btn = this;
     videoBusy = true;
     btn.disabled = true;
+    refreshBtn.disabled = true;
+    copyBtn.disabled = true;
+    postBtn.disabled = true;
     var name = (current && current.handle ? current.handle : 'sphere') + '-orbit';
+    clearTimeout(progressHideTimer);
+    setProgress(1);
     say('正在按当前缩放录制完整滚动视频…');
     ball.exportVideo({
-      onProgress: function (t) { btn.textContent = '录制中 ' + Math.round(t * 100) + '%'; }
+      onProgress: function (t) { setProgress(t * 100); btn.textContent = '录制中 ' + Math.round(t * 100) + '%'; }
     }).then(function (blob) {
       if (!blob) throw new Error('EMPTY_VIDEO');
       var ext = blob.type.indexOf('mp4') > -1 ? '.mp4' : '.webm';
@@ -3586,14 +4175,26 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     }).catch(function () {
       say('视频导出失败，请保持页面在前台后重试', true);
     }).finally(function () {
+      clearTimeout(progressHideTimer);
+      progressHideTimer = setTimeout(hideProgress, 500);
       videoBusy = false;
       btn.disabled = false;
       btn.textContent = '下载视频';
+      refreshBtn.disabled = false;
+      copyBtn.disabled = !current;
+      postBtn.disabled = !current;
     });
   });
 
   window.orbit = {
     load: load,
+    refresh: function () { if (current && current.snapshot) return; load(lastQuery || input.value, { force: true }); },
+    loadSnapshot: loadSnapshot,
+    buildSnapshot: buildSnapshot,
+    encodeSnapshot: encodeSnapshot,
+    decodeSnapshot: decodeSnapshot,
+    copyImage: function () { if (copyBtn) copyBtn.click(); },
+    postToX: function () { if (postBtn) postBtn.click(); },
     ball: ball,
     get current() { return current; },
     get prefs() { return prefs; },
@@ -3602,9 +4203,14 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     toggleExclude: toggleExclude
   };
 
-  var q = readUrlConfig();
-  input.value = q || 'LogicalMatrix';
-  load(input.value);
+  var snapMatch = location.hash.match(/^#s=(.+)$/);
+  if (snapMatch) {
+    loadSnapshot(snapMatch[1]);
+  } else {
+    var q = readUrlConfig();
+    input.value = q || 'LogicalMatrix';
+    load(input.value);
+  }
 })();
 </script>
 </body>

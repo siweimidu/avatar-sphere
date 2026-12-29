@@ -188,11 +188,15 @@
     minZoom: 0.62,
     maxZoom: 3.6,
     theme: 'light',           // light | dark
-    layoutMode: 'sphere',     // sphere | rings
+    layoutMode: 'sphere',     // sphere | rings | mosaic
     showLabels: false,        // 显示名字
     showCounts: false,        // 显示互动分
     showRank: false,          // 前三名金色描边 + 名次徽章
     owner: null,              // rings 视图中心人物 { name, handle, avatar }
+    mosaicRatio: '1:1',       // 拼图导出比例 a:b
+    mosaicGap: 12,            // 拼图间距（0-30）
+    mosaicShape: 'rounded',   // rounded | circle | square
+    mosaicCols: 0,            // 0 = 自动列数
     maxItems: 2500,
     groupColors: null,
     groupLabels: null,
@@ -253,11 +257,13 @@
     glow.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = glow;
     g.fillRect(0, 0, 160, 160);
-    g.fillStyle = mixHex(tint, theme.tileInk || '#2b2417', 0.24);
-    g.font = '500 60px Newsreader, Georgia, "Songti SC", "Times New Roman", serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(initials(item.name), 80, 86);
+    g.fillStyle = mixHex(tint, theme.tileInk || '#2b2417', 0.36);
+    g.beginPath();
+    g.arc(80, 60, 26, 0, TAU);
+    g.fill();
+    g.beginPath();
+    g.ellipse(80, 140, 48, 34, 0, Math.PI, TAU);
+    g.fill();
     return c;
   }
   // 圆形裁切 + 居中 cover 填充
@@ -505,7 +511,7 @@
       };
 
       c.addEventListener('pointerdown', e => {
-        if (e.button !== 0) return;
+        if (this._recording || e.button !== 0) return;
         const p = toLocal(e);
         this._fingers.set(e.pointerId, p);
         c.setPointerCapture(e.pointerId);
@@ -575,12 +581,13 @@
       c.addEventListener('pointerleave', () => this._hideTip());
       c.addEventListener('wheel', e => {
         e.preventDefault();
+        if (this._recording) return;
         const step = clamp(-e.deltaY * (e.deltaMode ? 0.055 : 0.0018), -0.36, 0.36);
         this.setZoom(this.zoom * Math.exp(step));
       }, { passive: false });
 
       c.addEventListener('keydown', e => {
-        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        if (this._recording || e.altKey || e.ctrlKey || e.metaKey) return;
         const step = 0.14;
         const map = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
         if (map[e.key]) {
@@ -674,6 +681,7 @@
     }
 
     setItems(raw) {
+      if (this._recording) return this;
       this.all = normalize(raw, this.opts);
       const counts = new Map();
       this.all.forEach(p => counts.set(p.group, (counts.get(p.group) || 0) + 1));
@@ -692,6 +700,7 @@
     }
 
     filter(key, silent) {
+      if (this._recording) return this;
       this.filterKey = key && (key === 'all' || this.groups.includes(key)) ? key : 'all';
       this.view = this._layout(
         this.all.filter(p => this.filterKey === 'all' || p.group === this.filterKey)
@@ -869,6 +878,7 @@
     _render() {
       const c = this.ctx;
       if (this.opts.layoutMode === 'rings') { this._renderRings(c); return; }
+      if (this.opts.layoutMode === 'mosaic') { this._renderMosaic(c); return; }
       const r = this.R * this.zoom;
       const q = this.orientation;
       const b = r * 1.42 + 60;
@@ -1001,7 +1011,7 @@
       c.strokeStyle = '#fff7e2';
       c.stroke();
       c.fillStyle = '#3a2606';
-      c.font = '700 ' + (rad * 1.22).toFixed(1) + 'px Poppins, ui-sans-serif, sans-serif';
+      c.font = '700 ' + (rad * 1.22).toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(String(rank), x, y + rad * 0.06);
@@ -1027,10 +1037,10 @@
         }
         let y = py + s + Math.max(4, s * 0.14);
         if (o.showLabels) {
-          const fs = Math.max(10, Math.min(15, s * 0.42));
+          const fs = 13;
           const label = this._shortName(p.name || p.handle || '', 10);
           c.globalAlpha = alpha;
-          c.font = '500 ' + fs.toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
+          c.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
           c.strokeStyle = theme.paper;
           c.lineWidth = Math.max(2.5, fs * 0.34);
           c.strokeText(label, px, y);
@@ -1039,10 +1049,10 @@
           y += fs + 2;
         }
         if (o.showCounts) {
-          const fs2 = Math.max(9, Math.min(12, s * 0.32));
+          const fs2 = 12;
           const txt = this._fmtScore(p.value) + ' 分';
-          c.globalAlpha = alpha * 0.9;
-          c.font = '500 ' + fs2.toFixed(1) + 'px "Geist Mono", ui-monospace, Menlo, monospace';
+          c.globalAlpha = alpha * 0.95;
+          c.font = '600 ' + fs2.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
           c.strokeStyle = theme.paper;
           c.lineWidth = Math.max(2, fs2 * 0.34);
           c.strokeText(txt, px, y);
@@ -1206,9 +1216,9 @@
       for (const l of labels) {
         let y = l.py + l.s + Math.max(3, l.s * 0.14);
         if (this.opts.showLabels) {
-          const fs = Math.max(10, Math.min(14, l.s * 0.5));
+          const fs = 13;
           const label = this._shortName(l.p.name || l.p.handle || '', 9);
-          c.font = '500 ' + fs.toFixed(1) + 'px Poppins, "PingFang SC", "Microsoft YaHei", sans-serif';
+          c.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
           c.strokeStyle = theme.paper;
           c.lineWidth = Math.max(2.5, fs * 0.36);
           c.strokeText(label, l.px, y);
@@ -1217,9 +1227,9 @@
           y += fs + 1;
         }
         if (this.opts.showCounts) {
-          const fs2 = Math.max(9, Math.min(11, l.s * 0.4));
+          const fs2 = 12;
           const txt = this._fmtScore(l.p.value) + ' 分';
-          c.font = '500 ' + fs2.toFixed(1) + 'px "Geist Mono", ui-monospace, Menlo, monospace';
+          c.font = '600 ' + fs2.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
           c.strokeStyle = theme.paper;
           c.lineWidth = Math.max(2, fs2 * 0.36);
           c.strokeText(txt, l.px, y);
@@ -1365,7 +1375,7 @@
           const decay = Math.exp(-4.6 * dt);      // 与帧率无关的摩擦
           this.velocity = [this.velocity[0] * decay, this.velocity[1] * decay];
           this.jellyVel += (clamp(speed, 0, 1.6) - this.jelly) * 42 * dt;
-        } else if (this.run && now > this.freeze && !document.hidden) {
+        } else if (this.run && now > this.freeze && !document.hidden && this.opts.layoutMode !== 'mosaic') {
           if (this.opts.layoutMode === 'rings') {
             this.ringSpin = (this.ringSpin + this.opts.sweep * dt) % TAU;
             this.dirty = true;
@@ -1422,12 +1432,14 @@
 
     /* ── 交互 ── */
     rotate(dx, dy) {
+      if (this._recording || this.opts.layoutMode === 'mosaic') return;
       const n = Math.hypot(dx, dy);
       if (!n) return;
       this.orientation = qMul(qAxis(dy / n, dx / n, 0, n), this.orientation);
       this.dirty = true;
     }
     play(flag) {
+      if (this._recording) return this;
       this.run = flag === undefined ? !this.run : !!flag;
       this.velocity = [0, 0];
       this.freeze = 0;
@@ -1438,6 +1450,7 @@
       return this;
     }
     setTheme(name) {
+      if (this._recording) return this;
       this.opts.theme = name || 'light';
       this.theme = this._theme();
       this.host.setAttribute('data-theme', this.theme.dark ? 'dark' : 'light');
@@ -1448,7 +1461,8 @@
       return this;
     }
     setLayout(mode) {
-      this.opts.layoutMode = mode === 'rings' ? 'rings' : 'sphere';
+      if (this._recording) return this;
+      this.opts.layoutMode = mode === 'rings' || mode === 'mosaic' ? mode : 'sphere';
       this.selected = null;
       this.focus = null;
       this.velocity = [0, 0];
@@ -1457,6 +1471,7 @@
       return this;
     }
     setZoom(z) {
+      if (this._recording) return this;
       this.zoom = clamp(z, this.opts.minZoom, this.opts.maxZoom);
       this._paintSky();
       this._syncChrome();
@@ -1464,6 +1479,7 @@
       return this;
     }
     reset(silent) {
+      if (this._recording) return this;
       this.velocity = [0, 0];
       this.sweep = 0;
       this.ringSpin = 0;
@@ -1479,6 +1495,7 @@
       return this;
     }
     clear() {
+      if (this._recording) return this;
       this.selected = null;
       this.focus = null;
       if (this.card) this.card.hidden = true;
@@ -1487,6 +1504,7 @@
       return this;
     }
     focusItem(id) {
+      if (this._recording) return this;
       const p = this.all.find(x => x.id === String(id));
       if (!p) return this;
       if (!this.view.some(x => x.id === p.id)) this.filter('all', true);
@@ -1652,14 +1670,232 @@
       this.host.dispatchEvent(new CustomEvent('sphere:zoom', { detail: { zoom: this.zoom } }));
       if (this.hint) {
         this.hint.textContent = this.view.length
-          ? this.labels.hint
+          ? (this.opts.layoutMode === 'mosaic' ? '拼图预览 · 点击头像看资料 · 在选项栏调整比例/间距后下载图片' : this.labels.hint)
           : '没有可展示的数据';
       }
     }
 
+    /* ── 拼图视图 ── */
+    _ratioOf(s) {
+      const m = String(s || '1:1').split(':');
+      const a = parseFloat(m[0]), b = parseFloat(m[1]);
+      return a > 0 && b > 0 ? [a, b] : [1, 1];
+    }
+    _mosaicRound(g, x, y, w, h, r) {
+      r = Math.max(0, Math.min(r, w / 2, h / 2));
+      g.beginPath();
+      g.moveTo(x + r, y);
+      g.arcTo(x + w, y, x + w, y + h, r);
+      g.arcTo(x + w, y + h, x, y + h, r);
+      g.arcTo(x, y + h, x, y, r);
+      g.arcTo(x, y, x + w, y, r);
+      g.closePath();
+    }
+    _drawMosaic(g, w, h, items, o = {}) {
+      const theme = this.theme;
+      g.save();
+      g.fillStyle = theme.paper;
+      g.fillRect(0, 0, w, h);
+      const glow = g.createRadialGradient(w * 0.5, h * 0.14, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+      glow.addColorStop(0, theme.dark ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.6)');
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = glow;
+      g.fillRect(0, 0, w, h);
+      const pad = Math.round(Math.min(w, h) * (o.pad == null ? 0.05 : o.pad));
+      const showLabels = o.labels !== false;
+      const showCounts = o.counts !== false;
+      let top = pad;
+      const owner = this.opts.owner;
+      if (owner && o.header !== false) {
+        const hs = Math.max(14, Math.round(Math.min(w, h) * 0.04));
+        g.fillStyle = theme.ink;
+        g.textAlign = 'left';
+        g.textBaseline = 'top';
+        g.font = '600 ' + hs + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        g.fillText('@' + (owner.handle || '') + ' 的互动拼图', pad, top);
+        g.textAlign = 'right';
+        g.fillStyle = theme.accent;
+        g.font = '600 ' + Math.max(12, Math.round(hs * 0.78)) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        g.fillText(items.length + ' 人', w - pad, top + hs * 0.2);
+        top += Math.round(hs * 1.85);
+      }
+      const n = items.length;
+      if (!n) { g.restore(); return []; }
+      const cols = Math.max(1, Math.min(n, o.cols || Math.ceil(Math.sqrt(n * (w / h) * 1.1))));
+      const rows = Math.ceil(n / cols);
+      const gap = Math.round(Math.min(w, h) * clamp(o.gap == null ? 0.028 : o.gap, 0, 0.1));
+      const availW = w - pad * 2;
+      const availH = h - top - pad;
+      const labelUnit = showLabels ? (showCounts ? 0.082 : 0.05) : 0;
+      let cw = (availW - gap * (cols - 1)) / cols;
+      const maxCw = ((availH - gap * (rows - 1)) / rows) / (1 + labelUnit);
+      if (cw > maxCw) cw = maxCw;
+      if (cw <= 2) { g.restore(); return []; }
+      const labelH = cw * labelUnit;
+      const cellH = cw + labelH;
+      const gridW = cols * cw + (cols - 1) * gap;
+      const gridH = rows * cellH + (rows - 1) * gap;
+      const x0 = pad + (availW - gridW) / 2;
+      const y0 = top + Math.max(0, (availH - gridH) / 2);
+      const shape = o.shape || this.opts.mosaicShape || 'rounded';
+      const radius = shape === 'circle' ? cw / 2 : shape === 'square' ? 0 : Math.min(cw * 0.17, cw * 0.17);
+      const ranks = this.opts.showRank ? this._rankMap() : null;
+      const painted = [];
+      items.forEach((p, i) => {
+        const col = i % cols, row = Math.floor(i / cols);
+        const cx = x0 + col * (cw + gap) + cw / 2;
+        const cy = y0 + row * (cellH + gap) + cw / 2;
+        const rad = cw / 2;
+        g.save();
+        g.shadowColor = 'rgba(40,30,15,.20)';
+        g.shadowBlur = cw * 0.09;
+        g.shadowOffsetY = cw * 0.03;
+        if (shape === 'circle') { g.beginPath(); g.arc(cx, cy, rad, 0, TAU); }
+        else this._mosaicRound(g, cx - rad, cy - rad, cw, cw, radius);
+        g.fillStyle = theme.tile || theme.paper;
+        g.fill();
+        g.restore();
+        g.save();
+        if (shape === 'circle') { g.beginPath(); g.arc(cx, cy, rad, 0, TAU); }
+        else this._mosaicRound(g, cx - rad, cy - rad, cw, cw, radius);
+        g.clip();
+        const img = p.image || (p.sprite && p.sprite[0]);
+        if (img) {
+          const iw = img.naturalWidth || img.width || 1, ih = img.naturalHeight || img.height || 1;
+          const side = Math.min(iw, ih);
+          try { g.drawImage(img, (iw - side) / 2, (ih - side) / 2, side, side, cx - rad, cy - rad, cw, cw); }
+          catch (e) { /* 图片尚未就绪时留底色 */ }
+        } else {
+          g.fillStyle = theme.tile || theme.paper;
+          g.fillRect(cx - rad, cy - rad, cw, cw);
+          g.fillStyle = mixHex(this.groupColor.get(p.group) || theme.accent, theme.tile || '#fffdf9', 0.45);
+          g.beginPath();
+          g.arc(cx, cy - cw * 0.12, cw * 0.16, 0, TAU);
+          g.fill();
+          g.beginPath();
+          g.ellipse(cx, cy + cw * 0.34, cw * 0.30, cw * 0.22, 0, Math.PI, TAU);
+          g.fill();
+        }
+        g.restore();
+        const rank = ranks ? (ranks.get(p) || 0) : 0;
+        const gold = !!(ranks && rank >= 1 && rank <= 3);
+        g.save();
+        g.lineWidth = Math.max(1.5, cw * 0.03);
+        g.strokeStyle = gold ? '#e0aa4b' : (this.groupColor.get(p.group) || theme.accent);
+        if (shape === 'circle') { g.beginPath(); g.arc(cx, cy, Math.max(1, rad - g.lineWidth / 2), 0, TAU); }
+        else { const lw = g.lineWidth; g.beginPath(); const rr = Math.max(0, radius - lw / 2); const x = cx - rad + lw / 2, y = cy - rad + lw / 2, sz = cw - lw; g.moveTo(x + rr, y); g.arcTo(x + sz, y, x + sz, y + sz, rr); g.arcTo(x + sz, y + sz, x, y + sz, rr); g.arcTo(x, y + sz, x, y, rr); g.arcTo(x, y, x + sz, y, rr); g.closePath(); }
+        g.stroke();
+        g.restore();
+        painted.push({ p, px: cx, py: cy, z: 1, radius: rad, edge: 1, dx: 1, dy: 1, sh: 0, rank, gold });
+        if (showLabels) {
+          let ty = cy + rad + Math.max(2, cw * 0.055);
+          const fs = Math.max(11, Math.min(cw * 0.135, labelH * 0.52));
+          g.textAlign = 'center';
+          g.textBaseline = 'top';
+          g.fillStyle = theme.dark ? '#f5efe0' : '#2b2417';
+          g.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+          g.fillText(this._shortName(p.name || p.handle || '', cols > 7 ? 8 : 11), cx, ty);
+          if (showCounts) {
+            ty += fs * 1.2;
+            g.fillStyle = theme.accent;
+            g.font = '600 ' + Math.max(10, fs * 0.82).toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+            g.fillText(this._fmtScore(p.value) + ' 分', cx, ty);
+          }
+        }
+      });
+      g.restore();
+      return painted;
+    }
+    _renderMosaic(c) {
+      const w = this.W, h = this.H;
+      c.clearRect(0, 0, w, h);
+      c.save();
+      c.fillStyle = this.theme.paper;
+      c.fillRect(0, 0, w, h);
+      const ratio = this._ratioOf(this.opts.mosaicRatio);
+      const m = Math.max(8, Math.min(w, h) * 0.04);
+      let pw = w - m * 2, ph = pw * ratio[1] / ratio[0];
+      if (ph > h - m * 2) { ph = h - m * 2; pw = ph * ratio[0] / ratio[1]; }
+      const px = (w - pw) / 2, py = (h - ph) / 2;
+      c.save();
+      c.shadowColor = 'rgba(50,35,15,.18)';
+      c.shadowBlur = 26;
+      c.shadowOffsetY = 8;
+      this._mosaicRound(c, px, py, pw, ph, 18);
+      c.fillStyle = this.theme.paper;
+      c.fill();
+      c.restore();
+      c.save();
+      this._mosaicRound(c, px, py, pw, ph, 18);
+      c.clip();
+      c.translate(px, py);
+      const items = this.view.slice().sort((a, b) => b.value - a.value);
+      const painted = this._drawMosaic(c, pw, ph, items, {
+        gap: clamp((this.opts.mosaicGap == null ? 12 : this.opts.mosaicGap) / 420, 0, 0.1),
+        labels: this.opts.showLabels === true,
+        counts: this.opts.showCounts === true,
+        shape: this.opts.mosaicShape || 'rounded',
+        cols: this.opts.mosaicCols || undefined,
+      });
+      c.restore();
+      this.painted = (painted || []).map(o => Object.assign({}, o, { px: o.px + px, py: o.py + py }));
+      c.restore();
+    }
+    _mosaicCanvas(scale) {
+      const ratio = this._ratioOf(this.opts.mosaicRatio);
+      const width = Math.max(600, Math.round(800 * (scale || 2)));
+      const height = Math.round(width * ratio[1] / ratio[0]);
+      const c = document.createElement('canvas');
+      c.width = width;
+      c.height = height;
+      const g = c.getContext('2d');
+      const items = this.view.slice().sort((a, b) => b.value - a.value);
+      this._drawMosaic(g, width, height, items, {
+        gap: clamp((this.opts.mosaicGap == null ? 12 : this.opts.mosaicGap) / 420, 0, 0.1),
+        labels: this.opts.showLabels === true,
+        counts: this.opts.showCounts === true,
+        shape: this.opts.mosaicShape || 'rounded',
+        cols: this.opts.mosaicCols || undefined,
+      });
+      return c;
+    }
+    exportMosaic(opts = {}) {
+      const name = (opts.filename || 'avatar-mosaic') + '.png';
+      try {
+        const ratio = this._ratioOf(opts.ratio || this.opts.mosaicRatio);
+        const width = Math.max(600, Math.min(4096, opts.width || 1600));
+        const height = Math.round(width * ratio[1] / ratio[0]);
+        const c = document.createElement('canvas');
+        c.width = width;
+        c.height = height;
+        const g = c.getContext('2d');
+        const items = (opts.items || this.view).slice().sort((a, b) => b.value - a.value);
+        this._drawMosaic(g, width, height, items, {
+          gap: clamp((opts.gap == null ? this.opts.mosaicGap : opts.gap) / 420, 0, 0.1),
+          labels: opts.labels !== false && this.opts.showLabels === true,
+          counts: opts.counts !== false && this.opts.showCounts === true,
+          shape: opts.shape || this.opts.mosaicShape || 'rounded',
+          cols: opts.cols || this.opts.mosaicCols || undefined,
+        });
+        const url = c.toDataURL('image/png');
+        if (opts.download !== false) {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }
+        if (opts.returnDataUrl || opts.download === false) return url;
+      } catch (err) {
+        this._exportError(err);
+      }
+      return null;
+    }
+
     /* ── 导出 ── */
-    exportPNG(opts = {}) {
-      const scale = 2;
+    _composePNG(scale) {
+      if (this.opts.layoutMode === 'mosaic') return this._mosaicCanvas(scale);
       const w = this.W, h = this.H;
       const c = document.createElement('canvas');
       c.width = Math.round(w * scale);
@@ -1670,24 +1906,44 @@
       g.fillRect(0, 0, w, h);
       g.drawImage(this.sky, 0, 0, w, h);
       g.drawImage(this.canvas, 0, 0, w, h);
+      return c;
+    }
+
+    exportPNG(opts = {}) {
       const name = (opts.filename || 'avatar-sphere') + '.png';
       try {
+        const c = this._composePNG(opts.scale || 2);
         const url = c.toDataURL('image/png');
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        if (opts.returnDataUrl) return url;
+        if (opts.download !== false) {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }
+        if (opts.returnDataUrl || opts.download === false) return url;
       } catch (err) {
-        this.toast.textContent = this.labels.noCors;
-        this.toast.hidden = false;
-        this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
+        this._exportError(err);
       }
       return null;
     }
 
+    /* 返回 PNG Blob，供复制图片 / 分享使用；受 CORS 污染时返回 null */
+    exportBlob(opts = {}) {
+      return new Promise(resolve => {
+        let c;
+        try { c = this._composePNG(opts.scale || 2); } catch (err) { this._exportError(err); resolve(null); return; }
+        try {
+          c.toBlob(blob => { if (!blob) this._exportError(new Error('EMPTY_PNG')); resolve(blob || null); }, 'image/png');
+        } catch (err) { this._exportError(err); resolve(null); }
+      });
+    }
+
+    _exportError(err) {
+      if (this.toast) { this.toast.textContent = this.labels.noCors; this.toast.hidden = false; }
+      this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
+    }
     /* 录制视频：按当前缩放与当前朝向，完整滚一圈（偏航 2π + 俯仰摆动，首尾姿态相同，可循环）。
        返回 Promise<Blob|null>。opts: { duration, fps, scale, bitsPerSecond, onProgress } */
     exportVideo(opts = {}) {
@@ -1703,7 +1959,7 @@
       const duration = opts.duration || clamp((TAU / Math.max(0.02, this.opts.sweep)) * 0.25, 5, 24);
       const count = Math.max(2, Math.round(duration * fps));
       const scale = opts.scale || 2;
-      const q0 = this.orientation.slice(), zoom = this.zoom;
+      const q0 = this.orientation.slice(), zoom = this.zoom, prevRingSpin = this.ringSpin;
       const c = document.createElement('canvas');
       c.width = Math.max(2, Math.round(this.W * scale / 2) * 2);
       c.height = Math.max(2, Math.round(this.H * scale / 2) * 2);
@@ -1725,7 +1981,7 @@
         for (let i = 0; i < count; i++) {
           if (failure || this.destroyed) throw failure || new Error('DESTROYED');
           const t = i / (count - 1), yaw = TAU * t;
-          if (this.opts.layoutMode === 'rings') this.ringSpin = i === count - 1 ? 0 : TAU * t;
+          if (this.opts.layoutMode === 'rings') this.ringSpin = i === count - 1 ? prevRingSpin : prevRingSpin + TAU * t;
           else this.orientation = i === count - 1 ? q0 : qMul(qMul(qAxis(1, 0, 0, .55 * Math.sin(2 * yaw)), qAxis(0, 1, 0, yaw)), q0);
           this.zoom = zoom;
           this._render();
@@ -1746,6 +2002,7 @@
         if (encoder && encoder.state !== 'closed') encoder.close();
         this.orientation = q0;
         this.zoom = zoom;
+        this.ringSpin = prevRingSpin;
         this._recording = false;
         this.dirty = true;
       }
@@ -1804,6 +2061,8 @@
         document.body.appendChild(c);
         const g = c.getContext('2d');
         const q0 = this.orientation.slice();
+        const zoom = this.zoom;
+        const prevRingSpin = this.ringSpin;
         const prevRun = this.run;
         this._recording = true;
         this.focus = null;
@@ -1834,6 +2093,8 @@
         const finish = (ok) => {
           this._recording = false;
           this.orientation = q0;
+          this.zoom = zoom;
+          this.ringSpin = prevRingSpin;
           this.run = prevRun;
           this.dirty = true;
           try { stream.getTracks().forEach(t => t.stop()); } catch (e) { /* 忽略 */ }
@@ -1862,7 +2123,8 @@
           const yaw = TAU * t;
           const pitch = 0.55 * Math.sin(2 * yaw);
           const path = qMul(qAxis(1, 0, 0, pitch), qAxis(0, 1, 0, yaw));
-          if (this.opts.layoutMode === 'rings') this.ringSpin = t >= 1 ? 0 : TAU * t;
+          this.zoom = zoom;
+          if (this.opts.layoutMode === 'rings') this.ringSpin = t >= 1 ? prevRingSpin : prevRingSpin + TAU * t;
           else this.orientation = qMul(path, q0);
           this._render();
           draw();
@@ -1871,7 +2133,8 @@
             requestAnimationFrame(tick);
           } else {
             this.orientation = q0;
-            this.ringSpin = 0;
+            this.zoom = zoom;
+            this.ringSpin = prevRingSpin;
             this._render();
             draw();
             setTimeout(() => { try { rec.stop(); } catch (e) { finish(false); } }, 120);
@@ -1919,12 +2182,23 @@
         })();
       });
 
+      const total = Math.max(1, queue.length);
+      let done = 0;
+      const emit = () => {
+        this.host.dispatchEvent(new CustomEvent('sphere:progress', {
+          detail: { phase: 'sprites', done, total: queue.length, percent: done / total }
+        }));
+      };
+      emit();
       let cursor = 0;
       const worker = async () => {
         while (cursor < queue.length) {
           const p = queue[cursor++];
           const img = p.avatar ? await load(p.avatar) : null;
+          p.image = img || null;
           p.sprite = avatarTile(img, p, theme);
+          done++;
+          emit();
         }
       };
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
@@ -1937,6 +2211,8 @@
       } else {
         this.ownerSprite = null;
       }
+      done = total;
+      emit();
       this.host.classList.add('is-ready');
       this.host.dispatchEvent(new CustomEvent('sphere:ready', { detail: this.stats() }));
       if (this.opts.onReady) this.opts.onReady(this.stats());
