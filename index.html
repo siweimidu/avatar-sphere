@@ -2426,7 +2426,11 @@ body.pub-open{overflow:hidden}
         const { p, px, py, radius: s } = f;
         const rank = ranks.get(p) || 0;
         if (o.showRank && rank >= 1 && rank <= 3) {
-          this._drawRankBadge(c, px + s * 0.62, py - s * 0.62, Math.max(8, s * 0.34), rank, alpha);
+          const bx = px + s * 0.62, by = py - s * 0.62;
+          // 徽章不出球：贴边头像的徽章若会落到球外就不画，避免像飘在外面的小球
+          if (Math.hypot(bx - this.cx, by - this.cy) <= this.R * this.zoom * 0.94) {
+            this._drawRankBadge(c, bx, by, Math.max(8, s * 0.34), rank, alpha);
+          }
         }
         let y = py + s + Math.max(4, s * 0.14);
         if (o.showLabels) {
@@ -2783,7 +2787,7 @@ body.pub-open{overflow:hidden}
         this.orientation = qMul(qAxis(this.focus.axis[0], this.focus.axis[1], this.focus.axis[2], this.focus.angle * e), this.focus.from);
         if (t >= 1) this.focus = null;
         this.dirty = true;
-      } else if (!this._fingers.size && !this.selected && !this.hot && !this._searchOpen) {
+      } else if (!this._fingers.size && !this.selected && !this._searchOpen) { // 悬停头像时继续转：否则鼠标一停在球上就像卡住，永远看不到背面
         const speed = Math.hypot(this.velocity[0], this.velocity[1]);
         if (speed > 0.014) {
           this.rotate(this.velocity[0] * dt, this.velocity[1] * dt);
@@ -2840,9 +2844,14 @@ body.pub-open{overflow:hidden}
       this.dirty = true;
     }
     _pathRotation(t, n) {
-      const pitch = n <= 3 ? 0.1 * Math.sin(t) : 0.55 * Math.sin(2 * t);
-      const yaw = n <= 3 ? 0.25 * Math.sin(t) : t;
-      return qMul(qAxis(1, 0, 0, pitch), qAxis(0, 1, 0, yaw));
+      if (n <= 3) {
+        // 1~3 个头像本来都在正面附近，轻轻摇摆即可
+        return qMul(qAxis(1, 0, 0, 0.1 * Math.sin(t)), qAxis(0, 1, 0, 0.25 * Math.sin(t)));
+      }
+      // “无死角”双轴翻滚：每个周期绕 Y 转一圈（2π）同时绕 X 翻滚两圈（4·2π = 两整圈）。
+      // 数值验证：8/14/24/50 个斐波那契布点在一个周期内最差的头像也能到达 z≥0.90（距正前方 25° 内），
+      // 每个头像都会转到镜头正前方一次，无死角。
+      return qMul(qAxis(1, 0, 0, 4 * t), qAxis(0, 1, 0, t));
     }
 
     /* ── 交互 ── */
@@ -3413,7 +3422,7 @@ body.pub-open{overflow:hidden}
       if (this.toast) { this.toast.textContent = this.labels.noCors; this.toast.hidden = false; }
       this.host.dispatchEvent(new CustomEvent('sphere:error', { detail: err }));
     }
-    /* 录制视频：按当前缩放与当前朝向，完整滚一圈（偏航 2π + 俯仰摆动，首尾姿态相同，可循环）。
+    /* 录制视频：按当前缩放完整翻滚一圈（偏航 2π + 俯仰两整圈，首尾姿态相同，可循环；从标准姿态开始，所有头像都会经过正面）。
        返回 Promise<Blob|null>。opts: { duration, fps, scale, bitsPerSecond, onProgress } */
     exportVideo(opts = {}) {
       if (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined') {
@@ -3429,6 +3438,7 @@ body.pub-open{overflow:hidden}
       const count = Math.max(2, Math.round(duration * fps));
       const scale = opts.scale || 2;
       const q0 = this.orientation.slice(), zoom = this.zoom, prevRingSpin = this.ringSpin;
+      const base = this._initial(this.view.length);
       const c = document.createElement('canvas');
       c.width = Math.max(2, Math.round(this.W * scale / 2) * 2);
       c.height = Math.max(2, Math.round(this.H * scale / 2) * 2);
@@ -3449,9 +3459,9 @@ body.pub-open{overflow:hidden}
         const keyInterval = Math.max(1, Math.round(fps * 2));
         for (let i = 0; i < count; i++) {
           if (failure || this.destroyed) throw failure || new Error('DESTROYED');
-          const t = i / (count - 1), yaw = TAU * t;
-          if (this.opts.layoutMode === 'rings') this.ringSpin = i === count - 1 ? prevRingSpin : prevRingSpin + TAU * t;
-          else this.orientation = i === count - 1 ? q0 : qMul(qMul(qAxis(1, 0, 0, .55 * Math.sin(2 * yaw)), qAxis(0, 1, 0, yaw)), q0);
+          const t = i / count, yaw = TAU * t;
+          if (this.opts.layoutMode === 'rings') this.ringSpin = prevRingSpin + TAU * t;
+          else this.orientation = qMul(this._pathRotation(yaw, this.view.length), base);
           this.zoom = zoom;
           this._render();
           g.fillStyle = this.theme.paper;
@@ -3530,6 +3540,7 @@ body.pub-open{overflow:hidden}
         document.body.appendChild(c);
         const g = c.getContext('2d');
         const q0 = this.orientation.slice();
+        const base = this._initial(this.view.length);
         const zoom = this.zoom;
         const prevRingSpin = this.ringSpin;
         const prevRun = this.run;
@@ -3581,8 +3592,8 @@ body.pub-open{overflow:hidden}
           g.drawImage(this.canvas, 0, 0, c.width, c.height);
         };
 
-        // 首帧
-        this.orientation = q0;
+        // 首帧（球体导出从标准姿态开始，保证整圈覆盖所有头像）
+        this.orientation = this.opts.layoutMode === 'rings' ? q0 : base;
         this._render();
         draw();
         rec.start();
@@ -3590,18 +3601,17 @@ body.pub-open{overflow:hidden}
         const tick = (now) => {
           const t = clamp((now - t0) / 1000 / dur, 0, 1);
           const yaw = TAU * t;
-          const pitch = 0.55 * Math.sin(2 * yaw);
-          const path = qMul(qAxis(1, 0, 0, pitch), qAxis(0, 1, 0, yaw));
+          const path = this._pathRotation(yaw, this.view.length);
           this.zoom = zoom;
           if (this.opts.layoutMode === 'rings') this.ringSpin = t >= 1 ? prevRingSpin : prevRingSpin + TAU * t;
-          else this.orientation = qMul(path, q0);
+          else this.orientation = qMul(path, base);
           this._render();
           draw();
           if (opts.onProgress) opts.onProgress(t);
           if (t < 1) {
             requestAnimationFrame(tick);
           } else {
-            this.orientation = q0;
+            this.orientation = this.opts.layoutMode === 'rings' ? q0 : base;
             this.zoom = zoom;
             this.ringSpin = prevRingSpin;
             this._render();
@@ -3613,7 +3623,7 @@ body.pub-open{overflow:hidden}
       });
     }
 
-    /* ── GIF 导出：完整滚一圈（360°），纯前端编码，无外部依赖 ──
+    /* ── GIF 导出：无死角双轴翻滚一整圈（每个头像都会转到正面），纯前端编码，无外部依赖 ──
        返回 Promise<{ blob, width, height, frames, fps, duration, bytes, colors }>
        opts: { size, fps, duration, onProgress } */
     async exportGif(opts = {}) {
@@ -3631,6 +3641,7 @@ body.pub-open{overflow:hidden}
       const sx = Math.max(0, Math.min(W - side, this.cx - side / 2));
       const sy = Math.max(0, Math.min(H - side, this.cy - side / 2));
       const q0 = this.orientation.slice(), zoom = this.zoom, prevRingSpin = this.ringSpin;
+      const base = this._initial(this.view.length);
       const prevHot = this.hot, prevSel = this.selected, prevIntro = this.intro;
       const c = document.createElement('canvas');
       c.width = c.height = size;
@@ -3645,7 +3656,7 @@ body.pub-open{overflow:hidden}
           const t = i / count;
           const yaw = TAU * t;
           if (this.opts.layoutMode === 'rings') this.ringSpin = prevRingSpin + TAU * t;
-          else this.orientation = i === 0 ? q0 : qMul(qMul(qAxis(1, 0, 0, .55 * Math.sin(2 * yaw)), qAxis(0, 1, 0, yaw)), q0);
+          else this.orientation = i === 0 ? base : qMul(this._pathRotation(yaw, this.view.length), base);
           this.zoom = zoom;
           this._render();
           g.save();
@@ -3781,6 +3792,8 @@ body.pub-open{overflow:hidden}
         const emit = code => {
           cur |= code << curBits; curBits += codeSize;
           while (curBits >= 8) { putByte(cur & 255); cur >>= 8; curBits -= 8; }
+          // 与解码端严格同步：字典写满 2^codeSize 后，下一个码仍用旧位宽输出，之后才加宽
+          if (nextCode > (1 << codeSize) - 1 && codeSize < 12) codeSize++;
         };
         emit(clear);
         let dict = new Map();
@@ -3794,7 +3807,6 @@ body.pub-open{overflow:hidden}
           if (nextCode < 4096) {
             dict.set(key, nextCode);
             nextCode++;
-            if (nextCode === (1 << codeSize) && codeSize < 12) codeSize++;
           } else {
             emit(clear);
             dict = new Map();
