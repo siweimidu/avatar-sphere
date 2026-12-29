@@ -3683,6 +3683,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   }
   function fetchStatuses(base, onPage, target) {
     var pages = [], seen = new Set(), got = [];
+    pages.partial = false;
     function merge(list) {
       var added = 0; list.forEach(function (d) {
         ((d && d.results) || []).forEach(function (r) {
@@ -3730,7 +3731,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
             var bottom = dd.cursor && dd.cursor.bottom;
             if (bottom && bottom !== cur) return next(bottom, depth + 1);
           }
-        }).catch(function () { /* 分页失败保留已拿到的页 */ });
+        }).catch(function () { pages.partial = true; /* 分页失败保留已拿到的页并标记部分数据 */ });
       }
       return next(cursor, 1).then(function () { return pages; });
     });
@@ -4081,7 +4082,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         if (!people.length) {
           throw prof.status !== 'fulfilled' ? prof.reason : new Error('NO_EVENTS');
         }
-        var partial = (!derived && prof.status !== 'fulfilled') || pages.status !== 'fulfilled' || (rx && rx.tried > 0 && rx.failed === rx.tried);
+        var partial = (!derived && prof.status !== 'fulfilled') || pages.status !== 'fulfilled' || (pages.status === 'fulfilled' && pages.value && pages.value.partial) || (rx && rx.tried > 0 && rx.failed === rx.tried);
         var data = { profile: profile, people: people, scanned: statuses.length, fetchedAt: Date.now(), partial: partial };
         setProgress(62);
         applyData(handle, data);
