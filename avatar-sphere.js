@@ -826,8 +826,8 @@
       const x = S / 2, y = S / 2;
       // 落影：压扁的径向渐变，只露出球体下方一圈
       g.save();
-      g.translate(x, y + r * 0.90);
-      g.scale(1, 0.30);
+      g.translate(x, y + r * 0.84);
+      g.scale(1, 0.24);
       const sh = g.createRadialGradient(0, 0, r * 0.55, 0, 0, r * 1.02);
       sh.addColorStop(0, this.theme.shadow);
       sh.addColorStop(0.55, this.theme.shadow);
@@ -1455,6 +1455,7 @@
       this.theme = this._theme();
       this.host.setAttribute('data-theme', this.theme.dark ? 'dark' : 'light');
       this.tainted = false;
+      this._ball = null;
       this._paintSky();
       this._sprites();
       this.dirty = true;
@@ -2156,6 +2157,7 @@
 
     /* ── 载入头像后建精灵 ── */
     async _sprites() {
+      const run = (this._spriteRun = (this._spriteRun || 0) + 1);
       const theme = this.theme;
       const queue = this.all.slice();
       const CONCURRENCY = 6;
@@ -2185,16 +2187,19 @@
       const total = Math.max(1, queue.length);
       let done = 0;
       const emit = () => {
+        if (this._spriteRun !== run) return;
         this.host.dispatchEvent(new CustomEvent('sphere:progress', {
-          detail: { phase: 'sprites', done, total: queue.length, percent: done / total }
+          detail: { phase: 'sprites', done, total: queue.length, percent: done / total, run }
         }));
       };
       emit();
       let cursor = 0;
       const worker = async () => {
         while (cursor < queue.length) {
+          if (this._spriteRun !== run) return;
           const p = queue[cursor++];
           const img = p.avatar ? await load(p.avatar) : null;
+          if (this._spriteRun !== run) return;
           p.image = img || null;
           p.sprite = avatarTile(img, p, theme);
           done++;
@@ -2202,20 +2207,24 @@
         }
       };
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+      if (this._spriteRun !== run) return;
       this.all.forEach(p => { if (!p.sprite) p.sprite = avatarTile(null, p, theme); });
       const owner = this.opts.owner;
       if (owner && (owner.avatar || owner.handle)) {
         const osrc = owner.avatar || ('https://unavatar.io/x/' + encodeURIComponent(owner.handle || ''));
         const oimg = await load(osrc);
+        if (this._spriteRun !== run) return;
         this.ownerSprite = avatarTile(oimg, { name: owner.name || owner.handle || '你', handle: owner.handle || '' }, theme);
       } else {
         this.ownerSprite = null;
       }
       done = total;
       emit();
+      if (this._spriteRun !== run) return;
       this.host.classList.add('is-ready');
-      this.host.dispatchEvent(new CustomEvent('sphere:ready', { detail: this.stats() }));
-      if (this.opts.onReady) this.opts.onReady(this.stats());
+      const readyDetail = Object.assign({}, this.stats(), { total: queue.length });
+      this.host.dispatchEvent(new CustomEvent('sphere:ready', { detail: readyDetail }));
+      if (this.opts.onReady) this.opts.onReady(readyDetail);
       this.dirty = true;
     }
   }

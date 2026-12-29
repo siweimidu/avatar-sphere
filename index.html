@@ -951,6 +951,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
           <option value="1:1">1:1</option><option value="4:5">4:5</option><option value="3:4">3:4</option><option value="16:9">16:9</option><option value="9:16">9:16</option>
         </select>
         <label class="speed">间距 <input id="mosaicGap" type="range" min="0" max="30" step="2" value="12" aria-label="拼图间距"></label>
+        <label class="speed">形状 <select id="mosaicShape" aria-label="头像形状"><option value="rounded">圆角</option><option value="circle">圆形</option><option value="square">方形</option></select></label>
       </div>
       <div class="opt share">
         <button class="btn" id="share" type="button">复制分享链接</button>
@@ -1808,8 +1809,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       const x = S / 2, y = S / 2;
       // 落影：压扁的径向渐变，只露出球体下方一圈
       g.save();
-      g.translate(x, y + r * 0.90);
-      g.scale(1, 0.30);
+      g.translate(x, y + r * 0.84);
+      g.scale(1, 0.24);
       const sh = g.createRadialGradient(0, 0, r * 0.55, 0, 0, r * 1.02);
       sh.addColorStop(0, this.theme.shadow);
       sh.addColorStop(0.55, this.theme.shadow);
@@ -2437,6 +2438,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       this.theme = this._theme();
       this.host.setAttribute('data-theme', this.theme.dark ? 'dark' : 'light');
       this.tainted = false;
+      this._ball = null;
       this._paintSky();
       this._sprites();
       this.dirty = true;
@@ -3138,6 +3140,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
 
     /* ── 载入头像后建精灵 ── */
     async _sprites() {
+      const run = (this._spriteRun = (this._spriteRun || 0) + 1);
       const theme = this.theme;
       const queue = this.all.slice();
       const CONCURRENCY = 6;
@@ -3167,16 +3170,19 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       const total = Math.max(1, queue.length);
       let done = 0;
       const emit = () => {
+        if (this._spriteRun !== run) return;
         this.host.dispatchEvent(new CustomEvent('sphere:progress', {
-          detail: { phase: 'sprites', done, total: queue.length, percent: done / total }
+          detail: { phase: 'sprites', done, total: queue.length, percent: done / total, run }
         }));
       };
       emit();
       let cursor = 0;
       const worker = async () => {
         while (cursor < queue.length) {
+          if (this._spriteRun !== run) return;
           const p = queue[cursor++];
           const img = p.avatar ? await load(p.avatar) : null;
+          if (this._spriteRun !== run) return;
           p.image = img || null;
           p.sprite = avatarTile(img, p, theme);
           done++;
@@ -3184,20 +3190,24 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
         }
       };
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+      if (this._spriteRun !== run) return;
       this.all.forEach(p => { if (!p.sprite) p.sprite = avatarTile(null, p, theme); });
       const owner = this.opts.owner;
       if (owner && (owner.avatar || owner.handle)) {
         const osrc = owner.avatar || ('https://unavatar.io/x/' + encodeURIComponent(owner.handle || ''));
         const oimg = await load(osrc);
+        if (this._spriteRun !== run) return;
         this.ownerSprite = avatarTile(oimg, { name: owner.name || owner.handle || '你', handle: owner.handle || '' }, theme);
       } else {
         this.ownerSprite = null;
       }
       done = total;
       emit();
+      if (this._spriteRun !== run) return;
       this.host.classList.add('is-ready');
-      this.host.dispatchEvent(new CustomEvent('sphere:ready', { detail: this.stats() }));
-      if (this.opts.onReady) this.opts.onReady(this.stats());
+      const readyDetail = Object.assign({}, this.stats(), { total: queue.length });
+      this.host.dispatchEvent(new CustomEvent('sphere:ready', { detail: readyDetail }));
+      if (this.opts.onReady) this.opts.onReady(readyDetail);
       this.dirty = true;
     }
   }
@@ -3241,6 +3251,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
 (function () {
   'use strict';
   var API = 'https://api.fxtwitter.com/2/profile/';
+  var API_V1 = 'https://api.fxtwitter.com/';
   var CACHE_KEY = 'orbit:v2:last';
   var CACHE_TTL = 10 * 60 * 1000;
   /* xcircle.me 公开的互动权重：回复 3、引用 2、提及 1.5、转发 1；30 天减半 */
@@ -3263,7 +3274,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   var progressEl = $('progress'), progressFill = $('progressFill'), progressPct = $('progressPct');
   var progressActive = false, progressValue = 0, progressHideTimer = 0;
   var refreshBtn = $('refresh'), copyBtn = $('copyImage'), postBtn = $('postX');
-  var dataMetaEl = $('dataMeta'), mosaicOptEl = $('mosaicOpt'), mosaicRatioEl = $('mosaicRatio'), mosaicGapEl = $('mosaicGap');
+  var dataMetaEl = $('dataMeta'), mosaicOptEl = $('mosaicOpt'), mosaicRatioEl = $('mosaicRatio'), mosaicGapEl = $('mosaicGap'), mosaicShapeEl = $('mosaicShape');
   var current = null; // { handle, people, profile, scanned, exclude:Set, fetchedAt, partial, fromCache, snapshot }
   var prefs = { topN: 24, view: 'sphere', palette: 'light', showLabels: true, showCounts: true, showRank: true, mosaicRatio: '1:1', mosaicGap: 12, mosaicShape: 'rounded' };
   var pendingExclude = [];
@@ -3289,13 +3300,15 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   ball.host.addEventListener('sphere:progress', function (e) {
     if (!progressActive) return;
     var d = e.detail || {};
-    if (d.phase === 'sprites') {
+    if (d.phase === 'sprites' && d.total > 0) {
       var t = Math.max(0, Math.min(1, Number(d.percent) || 0));
       setProgress(62 + t * 38);
     }
   });
-  ball.host.addEventListener('sphere:ready', function () {
+  ball.host.addEventListener('sphere:ready', function (e) {
     if (!progressActive) return;
+    var d = e.detail || {};
+    if (!d || !d.total) return;
     finishProgress(700);
   });
 
@@ -3330,6 +3343,9 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     clearTimeout(progressHideTimer);
     hideProgress();
     progressValue = 0;
+    if (progressEl) progressEl.setAttribute('aria-valuenow', '0');
+    if (progressFill) progressFill.style.width = '0%';
+    if (progressPct) progressPct.textContent = '0%';
   }
   function fmtTime(ts) {
     if (!ts) return '—';
@@ -3412,6 +3428,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
       ['showLabels', 'showCounts', 'showRank'].forEach(function (k) { if (typeof sp[k] === 'boolean') prefs[k] = sp[k]; });
       if (/^\d+:\d+$/.test(sp.mosaicRatio || '')) prefs.mosaicRatio = sp.mosaicRatio;
       if (typeof sp.mosaicGap === 'number') prefs.mosaicGap = sp.mosaicGap;
+      if (sp.mosaicShape === 'rounded' || sp.mosaicShape === 'circle' || sp.mosaicShape === 'square') prefs.mosaicShape = sp.mosaicShape;
       pendingExclude = (s.exclude || []).slice();
       var people = s.people.map(function (x) {
         return {
@@ -3524,6 +3541,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   }
   function computePeople(target, statuses, nowSec) {
     var tl = target.toLowerCase();
+    var TOOL_BOTS = { threadreaderapp: 1, unrollnow: 1, threader_app: 1, unrollthread: 1 };
     var events = [];
     var seen = new Set();
     var people = new Map(); // lower -> user info
@@ -3619,6 +3637,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     }
     var list = [];
     per.forEach(function (rec, k) {
+      if (TOOL_BOTS[k]) return;
       var A = sumDays(rec.out), B = sumDays(rec.in);
       if (A <= 0 && B <= 0) return;
       var score = (A + B) * (1 + (A > 0 && B > 0 ? Math.min(A, B) / Math.max(A, B) : 0));
@@ -3650,25 +3669,100 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
   }
 
   /* ── 抓取：profile + 时间线（含回复、线程），最多 3 页 ── */
-  function fetchStatuses(base, onPage) {
-    var pages = [];
-    function page(cursor, depth) {
-      var url = base + '/statuses?count=100&with_replies=1&groupthreads=1' +
-        (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
-      return apiRetry(url, 2).then(function (d) {
-        var res = d.results || [];
-        pages.push(res);
-        if (onPage) onPage(pages.length);
-        var bottom = d.cursor && d.cursor.bottom;
-        if (bottom && depth < 2 && res.length) {
-          return page(bottom, depth + 1).catch(function () { return pages; });
-        }
-        return pages;
+  var STATUS_VARIANTS = [
+    'count=100&with_replies=1&groupthreads=1',
+    'count=100&with_replies=1',
+    'count=50&with_replies=1&groupthreads=1',
+    'count=100'
+  ];
+  function fetchProfile(base, v1) {
+    return api(base).catch(function (err) {
+      if (!v1) throw err;
+      return api(v1).catch(function () { return apiRetry(base, 1); });
+    });
+  }
+  function fetchStatuses(base, onPage, target) {
+    var pages = [], seen = new Set(), got = [];
+    function merge(list) {
+      var added = 0; list.forEach(function (d) {
+        ((d && d.results) || []).forEach(function (r) {
+          var arr = r && r.type === 'thread' && Array.isArray(r.statuses) ? r.statuses : [r];
+          arr.forEach(function (st) { if (!st || !st.id || seen.has(st.id)) return; seen.add(st.id); added++; });
+        });
+      });
+      if (added) { got.push(added); list.forEach(function (d) { pages.push((d && d.results) || []); }); if (onPage) onPage(pages.length); }
+      return added;
+    }
+    function one(vi) {
+      return api(base + '/statuses?' + STATUS_VARIANTS[vi]).then(function (d) {
+        if (!d || !Array.isArray(d.results) || !d.results.length) throw new Error('EMPTY');
+        return d;
       });
     }
-    return page('', 0);
+    // 串行尝试前两组（均含回复），成功即并入；两组都失败才换下一组；全部失败退避重试
+    var ORDER = [0, 1, 2, 3];
+    function collect(pos, round, firstWin) {
+      if (pos >= ORDER.length) {
+        if (firstWin) return Promise.resolve(firstWin);
+        if (round >= 3) return Promise.reject(new Error('UPSTREAM'));
+        return new Promise(function (r) { setTimeout(r, 800 + round * 700); }).then(function () { return collect(0, round + 1, null); });
+      }
+      var vi = ORDER[pos];
+      return one(vi).then(function (d) {
+        merge([d]);
+        var win = firstWin || { vi: vi, d: d };
+        // 前两组都拿到就够：已是包含回复的并集
+        var want = firstWin ? 2 : 1;
+        if (got.length >= want || pos + 1 >= ORDER.length) return win;
+        return collect(pos + 1, round, win);
+      }, function () {
+        if (got.length) return firstWin;
+        return collect(pos + 1, round, firstWin);
+      });
+    }
+    return collect(0, 0, null).then(function (win) {
+      var cursor = win.d.cursor && win.d.cursor.bottom;
+      function next(cur, depth) {
+        if (!cur || depth > 2) return Promise.resolve();
+        var url = base + '/statuses?' + STATUS_VARIANTS[win.vi] + '&cursor=' + encodeURIComponent(cur);
+        return api(url).then(function (dd) {
+          if (merge([dd])) {
+            var bottom = dd.cursor && dd.cursor.bottom;
+            if (bottom && bottom !== cur) return next(bottom, depth + 1);
+          }
+        }).catch(function () { /* 分页失败保留已拿到的页 */ });
+      }
+      return next(cursor, 1).then(function () { return pages; });
+    });
   }
 
+  var CONV_API = 'https://api.fxtwitter.com/2/conversation/';
+  // 读自己帖子下的回复，补“对方发来的互动”；失败重试一次，不影响主流程
+  function fetchReceived(posts, onProgress) {
+    var list = [], tried = posts.length, failed = 0, done = 0, cursor = 0, CONC = 3;
+    if (!tried) return Promise.resolve({ list: list, tried: 0, failed: 0 });
+    function grab(id) {
+      return api(CONV_API + encodeURIComponent(id) + '?ranking_mode=recency').then(function (d) {
+        if (d) {
+          (d.thread || []).forEach(function (x) { if (x && x.id) list.push(x); });
+          (d.replies || []).forEach(function (x) { if (x && x.id) list.push(x); });
+        }
+      });
+    }
+    function worker() {
+      if (cursor >= posts.length) return Promise.resolve();
+      var id = posts[cursor++].id;
+      return grab(id).catch(function () {
+        return new Promise(function (r) { setTimeout(r, 800); }).then(function () { return grab(id); });
+      }).catch(function () { failed++; }).then(function () {
+        done++;
+        if (onProgress) onProgress(done, tried);
+      }).then(worker);
+    }
+    return Promise.all(Array.from({ length: Math.min(CONC, tried) }, worker)).then(function () {
+      return { list: list, tried: tried, failed: failed };
+    });
+  }
   function readCache(handle) {
     try {
       var raw = localStorage.getItem(CACHE_KEY);
@@ -3808,6 +3902,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     if (mosaicOptEl) mosaicOptEl.hidden = prefs.view !== 'mosaic';
     if (mosaicRatioEl) mosaicRatioEl.value = prefs.mosaicRatio;
     if (mosaicGapEl) mosaicGapEl.value = String(prefs.mosaicGap);
+    if (mosaicShapeEl) mosaicShapeEl.value = prefs.mosaicShape;
   }
 
   function setPalette(name) {
@@ -3907,6 +4002,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     ball.opts.theme = prefs.palette;
     ball.theme = ball._theme();
     ball.host.setAttribute('data-theme', ball.theme.dark ? 'dark' : 'light');
+    ball._ball = null;
+    ball._paintSky();
     var prof = data.profile || {};
     var ownerHandle = prof.screen_name || handle;
     var ownerAvatar = prof.avatar_url ? String(prof.avatar_url).replace('_normal.', '_400x400.') : unavatar(ownerHandle);
@@ -3950,28 +4047,48 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
 
     setProgress(8);
     var base = API + encodeURIComponent(handle);
+    var v1 = API_V1 + encodeURIComponent(handle);
     Promise.allSettled([
-      apiRetry(base, 1).then(function (v) { setProgress(Math.max(progressValue, 20)); return v; }),
-      fetchStatuses(base, function (count) { setProgress(Math.max(progressValue, Math.min(56, 20 + count * 12))); })
+      fetchProfile(base, v1).then(function (v) { setProgress(Math.max(progressValue, 20)); return v; }),
+      fetchStatuses(base, function (count) { setProgress(Math.max(progressValue, Math.min(56, 20 + count * 12))); }, handle)
     ]).then(function (r) {
-      setProgress(Math.max(progressValue, 60));
+      setProgress(Math.max(progressValue, 56));
       var prof = r[0], pages = r[1];
       var statuses = pages.status === 'fulfilled' ? flattenStatuses(pages.value) : [];
-      var profile = prof.status === 'fulfilled'
-        ? (prof.value.user || prof.value)
-        : { name: handle, screen_name: handle, avatar_url: null };
-      var nowSec = Date.now() / 1000;
-      var people = computePeople(handle, statuses, nowSec);
-      if (!people.length) {
-        throw prof.status !== 'fulfilled' ? prof.reason : new Error('NO_EVENTS');
-      }
-      var partial = prof.status !== 'fulfilled' || pages.status !== 'fulfilled';
-      var data = { profile: profile, people: people, scanned: statuses.length, fetchedAt: Date.now(), partial: partial };
-      setProgress(62);
-      applyData(handle, data);
-      writeCache(handle, data);
-      if (partial) say('部分数据没拉到（fxtwitter 限流或上游 404），已展示拿到的 ' + people.length + ' 人互动', true);
-      retryBtn.hidden = !partial;
+      // 会话接口补“对方发来的回复”：优先自己的原创帖，再取最近的回复帖，最多 6 条
+      var mine = statuses.filter(function (s) {
+        return s && s.author && s.id && String(s.author.screen_name || '').toLowerCase() === handle.toLowerCase();
+      }).sort(function (a, b) {
+        var ra = a.replying_to ? 1 : 0, rb = b.replying_to ? 1 : 0;
+        if (ra !== rb) return ra - rb;
+        return (Number(b.created_timestamp) || 0) - (Number(a.created_timestamp) || 0);
+      }).slice(0, 6);
+      return (mine.length ? fetchReceived(mine, function (doneCount, total) {
+        setProgress(Math.max(progressValue, 56 + Math.round(doneCount / total * 4)));
+      }) : Promise.resolve({ list: [], tried: 0, failed: 0 })).then(function (rx) {
+        setProgress(Math.max(progressValue, 60));
+        if (rx && rx.list && rx.list.length) statuses = statuses.concat(rx.list);
+        var profile = null;
+        if (prof.status === 'fulfilled') {
+          var pv = prof.value || {};
+          profile = pv.user || (pv.screen_name ? pv : null);
+        }
+        var derived = false;
+        if (!profile && statuses.length && statuses[0].author) { profile = statuses[0].author; derived = true; }
+        if (!profile) profile = { name: handle, screen_name: handle, avatar_url: null };
+        var nowSec = Date.now() / 1000;
+        var people = computePeople(handle, statuses, nowSec);
+        if (!people.length) {
+          throw prof.status !== 'fulfilled' ? prof.reason : new Error('NO_EVENTS');
+        }
+        var partial = (!derived && prof.status !== 'fulfilled') || pages.status !== 'fulfilled' || (rx && rx.tried > 0 && rx.failed === rx.tried);
+        var data = { profile: profile, people: people, scanned: statuses.length, fetchedAt: Date.now(), partial: partial };
+        setProgress(62);
+        applyData(handle, data);
+        writeCache(handle, data);
+        if (partial) say('部分数据没拉到（fxtwitter 限流或上游 404），已展示拿到的 ' + people.length + ' 人互动', true);
+        retryBtn.hidden = !partial;
+      });
     }).catch(function (err) {
       resetProgress();
       if (cached && cached.data && cached.data.people && cached.data.people.length) {
@@ -4003,6 +4120,7 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     p.set('r', prefs.showRank ? '1' : '0');
     p.set('mr', prefs.mosaicRatio);
     p.set('mg', String(prefs.mosaicGap));
+    p.set('ms', prefs.mosaicShape);
     if (current.exclude.size) p.set('x', Array.from(current.exclude).join(','));
     try { history.replaceState(null, '', '?' + p.toString()); } catch (err) { /* 忽略 */ }
   }
@@ -4027,6 +4145,8 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     if (/^\d+:\d+$/.test(mr || '')) prefs.mosaicRatio = mr;
     var mg = parseInt(p.get('mg'), 10);
     if (!isNaN(mg) && mg >= 0 && mg <= 30) prefs.mosaicGap = mg;
+    var ms = p.get('ms');
+    if (ms === 'rounded' || ms === 'circle' || ms === 'square') prefs.mosaicShape = ms;
     if (p.get('x')) pendingExclude = p.get('x').split(',');
     return p.get('u');
   }
@@ -4056,6 +4176,13 @@ body[data-palette="forest"] .status.is-bad,body[data-palette="dark"] .status.is-
     ball.dirty = true;
   });
   if (mosaicGapEl) mosaicGapEl.addEventListener('change', function () { syncUrl(); });
+  if (mosaicShapeEl) mosaicShapeEl.addEventListener('change', function () {
+    if (videoBusy) { mosaicShapeEl.value = prefs.mosaicShape; return; }
+    prefs.mosaicShape = mosaicShapeEl.value;
+    ball.opts.mosaicShape = prefs.mosaicShape;
+    ball.dirty = true;
+    syncUrl();
+  });
 
   playBtn.addEventListener('click', function () { ball.play(); });
   ball.host.addEventListener('sphere:play', function (e) {
