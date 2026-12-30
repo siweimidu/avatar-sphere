@@ -2243,11 +2243,13 @@
       c.fillText('互动榜单', m, m + 28);
       c.fillStyle = subCol; c.font = '500 13px ' + F;
       c.fillText('按 xcircle 互动分排序 · 回复3 / 引用2 / 提及1.5 / 转发1 · ' + items.length + ' 人', m, m + 51);
+      c.fillStyle = subCol; c.font = '500 12px ' + F;
+      c.fillText('分数 = (A + B) × (1 + min(A,B)/max(A,B)) · A 我发出的 / B 对方发来的 · 30 天半衰期 · 同人同方向同日 0.7 次方', m, m + 70);
       if (this.opts.owner && this.opts.owner.handle) {
         c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 14px ' + F;
         c.fillText('@' + this.opts.owner.handle, w - m, m + 28);
       }
-      const top = m + 72, bottom = h - Math.max(18, m * 0.5);
+      const top = m + 92, bottom = h - Math.max(18, m * 0.5);
       const n = items.length;
       this.painted = [];
       if (!n) {
@@ -2261,9 +2263,8 @@
       const colGap = cols > 1 ? 24 : 0;
       const colW = (w - m * 2 - colGap * (cols - 1)) / cols;
       const rowH = Math.max(40, Math.min(56, (bottom - top) / rows));
-      const showRank = this.opts.showRank !== false;
-      const showLabels = this.opts.showLabels !== false;
-      const showCounts = this.opts.showCounts !== false;
+      // 榜单是计分结果本身：无论“名字/分数/名次”开关如何，都始终显示全部信息（否则只剩色条无法核对）
+      const showRank = true, showLabels = true, showCounts = true;
       const fsN = 16, fsS = 14, fsSub = 11;
       const rankW = showRank ? 34 : 0;
       const avD = 40;

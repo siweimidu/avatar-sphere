@@ -3327,11 +3327,13 @@ body.pub-open{overflow:hidden}
       c.fillText('互动榜单', m, m + 28);
       c.fillStyle = subCol; c.font = '500 13px ' + F;
       c.fillText('按 xcircle 互动分排序 · 回复3 / 引用2 / 提及1.5 / 转发1 · ' + items.length + ' 人', m, m + 51);
+      c.fillStyle = subCol; c.font = '500 12px ' + F;
+      c.fillText('分数 = (A + B) × (1 + min(A,B)/max(A,B)) · A 我发出的 / B 对方发来的 · 30 天半衰期 · 同人同方向同日 0.7 次方', m, m + 70);
       if (this.opts.owner && this.opts.owner.handle) {
         c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 14px ' + F;
         c.fillText('@' + this.opts.owner.handle, w - m, m + 28);
       }
-      const top = m + 72, bottom = h - Math.max(18, m * 0.5);
+      const top = m + 92, bottom = h - Math.max(18, m * 0.5);
       const n = items.length;
       this.painted = [];
       if (!n) {
@@ -3345,9 +3347,8 @@ body.pub-open{overflow:hidden}
       const colGap = cols > 1 ? 24 : 0;
       const colW = (w - m * 2 - colGap * (cols - 1)) / cols;
       const rowH = Math.max(40, Math.min(56, (bottom - top) / rows));
-      const showRank = this.opts.showRank !== false;
-      const showLabels = this.opts.showLabels !== false;
-      const showCounts = this.opts.showCounts !== false;
+      // 榜单是计分结果本身：无论“名字/分数/名次”开关如何，都始终显示全部信息（否则只剩色条无法核对）
+      const showRank = true, showLabels = true, showCounts = true;
       const fsN = 16, fsS = 14, fsSub = 11;
       const rankW = showRank ? 34 : 0;
       const avD = 40;
@@ -4903,17 +4904,18 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
     var cursor = null, count = TL_COUNT;
     async function getPage() {
       var tries = 0;
-      while (tries < 4) {
+      while (tries < 5) {
         var url = base + '/statuses?count=' + count + '&with_replies=1' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
         try {
-          return await api(url, count >= 50 ? 22000 : 26000);
+          return await api(url, count >= 50 ? 24000 : 26000);
         } catch (err) {
           var retryable = err && (err.code === 0 || err.code === 404 || err.code === 429 || err.code === 500 || err.message === 'EMPTY');
           if (!retryable) throw err;
+          // 当前用 50/100 的大窗口翻页失败：立即切到 20 条的小窗口，从同一个游标重试（负载小、成功率高）
+          if (count > 20) { count = 20; tries = 0; await sleep(350); continue; }
           tries++;
-          if (!cursor && count > 20) { count = 20; tries = 1; continue; } // 大窗口不稳，直接换 20 条小窗口
-          if (tries >= 3) throw err;
-          await sleep(450 + tries * 650 + Math.floor(Math.random() * 250));
+          if (tries >= 4) throw err;
+          await sleep(500 + tries * 800 + Math.floor(Math.random() * 250));
         }
       }
       throw new Error('UPSTREAM');
@@ -5126,6 +5128,11 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
         if (videoBusy) return;
         if (prefs.topN === n) return;
         prefs.topN = n;
+        // 当前只是部分样本时：选 50/全部 只能看到样本内的人，自动重新抓取更完整数据
+        if ((n === 0 || n === 50) && current && current.partial && !current.snapshot && !loading) {
+          say('当前是部分样本（' + (current.scanned || 0) + ' 条），点「' + (n === 0 ? '全部' : '50 人') + '」只能显示样本内的人；正在重新读取更完整的数据…', true);
+          load(lastQuery || current.handle, { force: true });
+        }
         showList();
         syncUrl();
       });
@@ -5144,6 +5151,7 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
         if (videoBusy) return;
         if (prefs.view === v[0]) return;
         prefs.view = v[0];
+        if (v[0] === 'ranking') { prefs.showLabels = true; prefs.showCounts = true; } // 榜单必须有名字与分数，否则只剩无意义的色条
         ball.setLayout(prefs.view);
         showList();
         syncUrl();
@@ -5265,7 +5273,7 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
       var m = Math.round(_clampN(W * 0.04, 20, 44));
       var colsR = n <= 10 ? 1 : n <= 24 ? 2 : 3;
       var rowsR = Math.ceil(n / colsR);
-      return Math.ceil(m + 72 + rowsR * 56 + Math.max(18, m * 0.5) + 8);
+      return Math.ceil(m + 92 + rowsR * 56 + Math.max(18, m * 0.5) + 8);
     }
     if (view === 'mosaic') {
       var pad = Math.round(W * 0.055);
@@ -5402,14 +5410,28 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
     say('正在读取 @' + handle + ' 的公开互动…');
 
     var cached = readCache(handle);
-    if (!opts.force && cached && cached.fresh && cached.data && cached.data.events && cached.data.events.length) {
+    var cacheShown = false;
+    var hasCached = !opts.force && cached && cached.data && cached.data.events && cached.data.events.length;
+    // 只有“30 分钟内且上次是完整抓取”的缓存才直接秒开返回。
+    // 上次中断留下的部分样本（partial）绝不能当作完整结果：先展示它，然后立即联网重抓补全。
+    // 只有 60 秒内的“完整”缓存才静默秒开；超过 60 秒即使完整也先展示并后台刷新，避免旧样本长期停留。
+    if (hasCached && cached.fresh && !cached.data.partial && (Date.now() - cached.t) < 60 * 1000) {
       try {
         setProgress(62);
         applyData(handle, Object.assign(hydrateData(cached.data, handle), { fromCache: true }));
-        say('已从本地缓存秒开 @' + handle + '（30 分钟内有效，点「刷新」强制更新）');
+        say('已从本地缓存秒开 @' + handle + '（完整样本 ' + (cached.data.scanned || 0) + ' 条 · 1 分钟内有效；点「刷新」可强制更新）');
         loading = false; goBtn.disabled = false; refreshBtn.disabled = false;
         return;
       } catch (e) { /* 缓存坏了走网络 */ }
+    }
+    if (hasCached) {
+      try {
+        applyData(handle, Object.assign(hydrateData(cached.data, handle), { fromCache: true }));
+        cacheShown = true;
+        say(cached.data.partial
+          ? '上次只抓到部分样本（' + (cached.data.scanned || 0) + ' 条 / ' + (cached.data.meta && cached.data.meta.pages || 0) + ' 页）——已先展示旧数据，正在后台重新抓取更完整的数据…'
+          : '已先展示本地缓存（' + (cached.data.scanned || 0) + ' 条）——缓存超过 1 分钟或已过期，正在后台重新校验更新…');
+      } catch (e) { /* 忽略 */ }
     }
 
     setProgress(8);
@@ -5417,7 +5439,9 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
     var v1 = API_V1 + encodeURIComponent(handle);
     var tl = handle.toLowerCase();
     var acc = { statuses: [], ids: new Set(), events: [], peopleMap: new Map(), pages: 0, oldest: 0, newest: 0, convDone: 0, convTried: 0 };
-    var profile = null, profileFailed = false, applied = false, partialErr = false;
+    // 如果已经先展示了旧/部分缓存，就沿用“渐进更新”路径：保留用户勾选的排除名单与名单折叠状态
+    var profile = cacheShown && cached && cached.data ? (cached.data.profile || null) : null;
+    var profileFailed = false, applied = cacheShown, partialErr = false;
 
     function deriveProfile() {
       for (var i = 0; i < acc.statuses.length; i++) {
