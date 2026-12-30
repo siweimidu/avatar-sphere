@@ -2241,10 +2241,10 @@
       c.fillStyle = theme.ink;
       c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
       c.fillText('互动榜单', m, m + 28);
-      c.fillStyle = subCol; c.font = '500 12.5px ' + F;
-      c.fillText('按 xcircle 互动分排序 · 回复3 / 引用2 / 提及1.5 / 转发1 · ' + items.length + ' 人', m, m + 50);
+      c.fillStyle = subCol; c.font = '500 13px ' + F;
+      c.fillText('按 xcircle 互动分排序 · 回复3 / 引用2 / 提及1.5 / 转发1 · ' + items.length + ' 人', m, m + 51);
       if (this.opts.owner && this.opts.owner.handle) {
-        c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 13.5px ' + F;
+        c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 14px ' + F;
         c.fillText('@' + this.opts.owner.handle, w - m, m + 28);
       }
       const top = m + 72, bottom = h - Math.max(18, m * 0.5);
@@ -2255,18 +2255,18 @@
         c.fillText('暂无互动数据', m, top + 24);
         c.restore(); return;
       }
-      const cols = n <= 10 ? 1 : n <= 24 ? 2 : n <= 56 ? 3 : 4;
+      // 最多 3 列；人多时由外层舞台纵向滚动（app 会把 #ball 加高到 rows*56+标题），不再压扁字号
+      const cols = n <= 10 ? 1 : n <= 24 ? 2 : 3;
       const rows = Math.ceil(n / cols);
       const colGap = cols > 1 ? 24 : 0;
       const colW = (w - m * 2 - colGap * (cols - 1)) / cols;
-      const rowH = Math.min(58, (bottom - top) / rows);
+      const rowH = Math.max(40, Math.min(56, (bottom - top) / rows));
       const showRank = this.opts.showRank !== false;
       const showLabels = this.opts.showLabels !== false;
       const showCounts = this.opts.showCounts !== false;
-      const rankW = showRank ? Math.round(rowH * 0.62) : 0;
-      const avD = Math.max(14, Math.min(44, rowH - 9));
-      const fsN = Math.max(10, Math.min(16, Math.round(rowH * 0.33)));
-      const fsS = Math.max(9.5, Math.min(14, Math.round(rowH * 0.30)));
+      const fsN = 16, fsS = 14, fsSub = 11;
+      const rankW = showRank ? 34 : 0;
+      const avD = 40;
       const maxVal = Math.max(0.001, items[0].value);
       const painted = [];
       items.forEach((p, i) => {
@@ -2274,54 +2274,53 @@
         const x0 = m + col * (colW + colGap);
         const yc = top + row * rowH + rowH / 2;
         const bx = x0 + rankW, bw = colW - rankW;
-        // 行底
+        // 行底（圆角胶囊）+ 按最高分归一的比例色条
         c.fillStyle = theme.dark ? 'rgba(245,239,224,.05)' : 'rgba(43,36,23,.032)';
         c.beginPath();
-        if (c.roundRect) c.roundRect(bx, yc - rowH / 2 + 2, bw, rowH - 4, Math.min(9, rowH * 0.3)); else c.rect(bx, yc - rowH / 2 + 2, bw, rowH - 4);
+        if (c.roundRect) c.roundRect(bx, yc - 24, bw, 48, 12); else c.rect(bx, yc - 24, bw, 48);
         c.fill();
-        // 分数条（按最高分归一）
         const gcol = (this.groupColor && this.groupColor.get(p.group)) || theme.accent;
-        const barW = Math.max(8, bw * Math.min(1, p.value / maxVal));
-        c.save(); c.globalAlpha = theme.dark ? 0.20 : 0.15; c.fillStyle = gcol;
+        const barW = Math.max(16, bw * Math.min(1, p.value / maxVal));
+        c.save(); c.globalAlpha = theme.dark ? 0.22 : 0.16; c.fillStyle = gcol;
         c.beginPath();
-        if (c.roundRect) c.roundRect(bx, yc - rowH / 2 + 2, barW, rowH - 4, Math.min(9, rowH * 0.3)); else c.rect(bx, yc - rowH / 2 + 2, barW, rowH - 4);
+        if (c.roundRect) c.roundRect(bx, yc - 24, barW, 48, 12); else c.rect(bx, yc - 24, barW, 48);
         c.fill(); c.restore();
-        // 名次
-        c.textBaseline = 'middle';
+        // 名次（两位数完整显示）
         if (showRank) {
-          c.textAlign = 'left';
-          c.fillStyle = i < 3 ? theme.accent : (theme.dark ? 'rgba(245,239,224,.45)' : 'rgba(43,36,23,.38)');
-          c.font = (i < 3 ? '700 ' : '600 ') + Math.max(10.5, Math.round(rowH * 0.33)) + 'px ' + F;
-          c.fillText(String(i + 1).padStart(2, '0'), x0 + 1, yc + 0.5);
+          c.textAlign = 'left'; c.textBaseline = 'middle';
+          c.fillStyle = i < 3 ? theme.accent : (theme.dark ? 'rgba(245,239,224,.52)' : 'rgba(43,36,23,.42)');
+          c.font = (i < 3 ? '700 ' : '600 ') + (i < 3 ? 19 : 17) + 'px ' + F;
+          c.fillText(String(i + 1).padStart(2, '0'), x0 + 1, yc + 1);
         }
         // 头像
         const avX = bx + 4 + avD / 2;
         this._paintAvatar(c, p, avX, yc, avD / 2, (this.groupColor && this.groupColor.get(p.group)) || null);
         painted.push({ p: p, px: avX, py: yc, radius: avD / 2, z: 1, edge: 1, dx: 1, dy: 1, sh: 0 });
-        // 文本区
-        const tx = avX + avD / 2 + Math.max(6, rowH * 0.16);
-        const rightW = showCounts ? Math.max(40, fsS * 4.1) : 6;
-        const nameW = Math.max(16, bx + bw - tx - rightW - 8);
-        const twoLine = rowH >= 34 && showLabels && showCounts;
+        const tx = avX + avD / 2 + 10;
+        const textRight = bx + bw - 10;
+        c.textBaseline = 'middle';
+        const scoreTxt = this._fmtScore(p.value) + ' 分';
         if (showLabels) {
-          c.textAlign = 'left'; c.fillStyle = theme.ink;
-          c.font = '600 ' + fsN + 'px ' + F;
-          c.fillText(this._fitName(p.name || p.handle, nameW, fsN), tx, yc - (twoLine ? fsN * 0.34 : 0));
-          if (rowH >= 34 && showCounts) {
-            c.fillStyle = subCol;
-            c.font = '500 ' + Math.max(8.5, Math.round(fsS * 0.80)) + 'px ' + F;
-            c.fillText(this._fitName('@' + p.handle, nameW, fsS * 0.8), tx, yc + fsN * 0.68);
+          // 第一行：名字（左） + 分数（右，预留 68px）
+          c.textAlign = 'left'; c.fillStyle = theme.ink; c.font = '600 ' + fsN + 'px ' + F;
+          c.fillText(this._fitName(p.name || p.handle, Math.max(24, textRight - tx - (showCounts ? 68 : 0)), fsN), tx, yc - 10);
+          // 第二行：@handle（左） + 发出/收到（右）
+          if (showCounts) {
+            c.font = '600 ' + fsSub + 'px ' + F;
+            const sub = '发 ' + this._fmtScore(p.raw && p.raw.sent) + ' · 收 ' + this._fmtScore(p.raw && p.raw.received);
+            c.textAlign = 'right'; c.fillStyle = subCol;
+            c.fillText(sub, textRight + 2, yc + 12);
+            const sw = c.measureText(sub).width;
+            c.textAlign = 'left';
+            c.fillText(this._fitName('@' + p.handle, Math.max(24, textRight - tx - sw - 10), fsSub), tx, yc + 12);
+          } else {
+            c.font = '500 ' + fsSub + 'px ' + F; c.fillStyle = subCol;
+            c.fillText(this._fitName('@' + p.handle, Math.max(24, textRight - tx), fsSub), tx, yc + 12);
           }
         }
         if (showCounts) {
-          c.textAlign = 'right'; c.fillStyle = theme.ink;
-          c.font = '700 ' + fsS + 'px ' + F;
-          c.fillText(this._fmtScore(p.value) + ' 分', bx + bw - 8, yc - (rowH >= 34 ? fsS * 0.22 : 0));
-          if (rowH >= 34) {
-            c.fillStyle = subCol;
-            c.font = '500 ' + Math.max(8.5, Math.round(fsS * 0.78)) + 'px ' + F;
-            c.fillText('发 ' + this._fmtScore(p.raw && p.raw.sent) + ' · 收 ' + this._fmtScore(p.raw && p.raw.received), bx + bw - 8, yc + fsS * 0.80);
-          }
+          c.textAlign = 'right'; c.fillStyle = theme.ink; c.font = '700 ' + fsS + 'px ' + F;
+          c.fillText(scoreTxt, textRight + 2, showLabels ? yc - 10 : yc);
         }
       });
       this.painted = painted;
@@ -2486,8 +2485,9 @@
       const showCounts = this.opts.showCounts !== false;
       const painted = [];
       const champ = items[0];
-      const heroR = Math.min(cardH * 0.24, cardW * 0.10, 96);
-      const heroY = cardY + cardH * 0.30;
+      // 冠军与迷你头像行的纵向空间都按卡片高度比例计算，矮舞台（560px）也不会互相压住
+      const heroR = Math.min(cardH * 0.20, cardW * 0.095, 92);
+      const heroY = cardY + cardH * 0.265;
       // 冠军背光
       const halo = c.createRadialGradient(cx, heroY, heroR * 0.6, cx, heroY, heroR * 1.9);
       halo.addColorStop(0, theme.dark ? 'rgba(224,170,75,.22)' : 'rgba(224,170,75,.20)');
@@ -2500,17 +2500,17 @@
       if (showLabels) {
         c.fillStyle = theme.ink;
         c.font = '700 ' + Math.round(clamp(w * 0.030, 22, 34)) + 'px ' + F;
-        c.fillText(this._fitName(champ.name || champ.handle, cardW * 0.6, 28), cx, heroY + heroR + 38);
+        c.fillText(this._fitName(champ.name || champ.handle, cardW * 0.6, 28), cx, heroY + heroR + 32);
         c.fillStyle = subCol; c.font = '500 13px ' + F;
-        c.fillText('@' + champ.handle + ' · 最常互动', cx, heroY + heroR + 60);
+        c.fillText('@' + champ.handle + ' · 最常互动', cx, heroY + heroR + 53);
       }
       if (showCounts) {
         c.fillStyle = theme.accent; c.font = '700 22px ' + F;
-        c.fillText(this._fmtScore(champ.value) + ' 分', cx, heroY + heroR + (showLabels ? 92 : 38));
+        c.fillText(this._fmtScore(champ.value) + ' 分', cx, heroY + heroR + (showLabels ? 84 : 34));
       }
       // 第 2 / 3 名
       const sideR = heroR * 0.56;
-      const sideY = Math.min(heroY + heroR * 0.62, cardY + cardH - 210);
+      const sideY = Math.min(heroY + heroR * 0.62, cardY + cardH - (cardH < 460 ? 176 : 196));
       [[1, cardX + cardW * 0.20, '亚军'], [2, cardX + cardW * 0.80, '季军']].forEach((conf) => {
         const p = items[conf[0]]; if (!p) return;
         const ox = conf[1], oy = sideY;
@@ -2523,18 +2523,18 @@
         c.textAlign = 'center';
         if (showLabels) {
           c.fillStyle = theme.ink; c.font = '600 14.5px ' + F;
-          c.fillText(this._fitName(p.name || p.handle, cardW * 0.26, 14.5), ox, oy + sideR + 24);
+          c.fillText(this._fitName(p.name || p.handle, cardW * 0.26, 14.5), ox, oy + sideR + 22);
         }
         if (showCounts) {
           c.fillStyle = theme.accent; c.font = '600 12.5px ' + F;
-          c.fillText(this._fmtScore(p.value) + ' 分', ox, oy + sideR + (showLabels ? 43 : 24));
+          c.fillText(this._fmtScore(p.value) + ' 分', ox, oy + sideR + (showLabels ? 40 : 22));
         }
       });
       // 4 名以后：迷你头像一排（最多 11 个）
       const rest = items.slice(3, 14);
       if (rest.length) {
-        const rowY = cardY + cardH - 92;
-        const rr = Math.min(24, Math.max(14, (cardW - 120) / (rest.length * 2.5)));
+        const rowY = cardY + cardH - 86;
+        const rr = Math.min(cardH < 460 ? 20 : 24, Math.max(13, (cardW - 120) / (rest.length * 2.5)));
         const step = Math.min(86, (cardW - m * 2) / Math.max(1, rest.length));
         const x0 = cx - step * (rest.length - 1) / 2;
         rest.forEach(function (p, i) {
@@ -2569,7 +2569,10 @@
       const ratio = this._ratioOf(this.opts.mosaicRatio);
       const m = Math.max(8, Math.min(w, h) * 0.04);
       let pw = w - m * 2, ph = pw * ratio[1] / ratio[0];
-      if (ph > h - m * 2) { ph = h - m * 2; pw = ph * ratio[0] / ratio[1]; }
+      if (h > w * 1.12) {
+        // 多人滚动大画布（app 为拼图人数多时把 #ball 加高）：铺满整幅高度，头像保持大尺寸可读
+        pw = w - m * 2; ph = h - m * 2;
+      } else if (ph > h - m * 2) { ph = h - m * 2; pw = ph * ratio[0] / ratio[1]; }
       const px = (w - pw) / 2, py = (h - ph) / 2;
       c.save();
       c.shadowColor = 'rgba(50,35,15,.18)';
@@ -3219,9 +3222,10 @@
     async _sprites() {
       const run = (this._spriteRun = (this._spriteRun || 0) + 1);
       const theme = this.theme;
-      const inView = new Set(this.view);
-      const queue = this.all.slice().sort((x, y) => (inView.has(y) ? 1 : 0) - (inView.has(x) ? 1 : 0));
-      const CONCURRENCY = 14; // 提高并发，50+ 人时头像更快铺满
+      // 只加载当前视图（前 N 人）需要的头像：173 人时默认 24 人只需 24 个头像请求，
+      // 切到 50/全部 时 setItems 会再次进入这里，按需加载新增的那部分（已加载的走缓存）。
+      const queue = this.view.slice();
+      const CONCURRENCY = 20;
       if (!this._imgCache) this._imgCache = new Map();
       const cache = this._imgCache;
       const proxied = () => null; // 第三方图片代理无 CORS 头且会拖慢加载，统一直连 pbs（其本身带 ACAO:*）
@@ -3293,7 +3297,7 @@
       };
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
       if (this._spriteRun !== run) return;
-      this.all.forEach(p => { if (!p.sprite) { if (p.sprite && p.sprite[0]) this._glDropSprite(p.sprite[0]); p.sprite = avatarTile(null, p, theme); } });
+      queue.forEach(p => { if (!p.sprite) { p.sprite = avatarTile(null, p, theme); } });
       done = total;
       emit();
       if (this._spriteRun !== run) return;

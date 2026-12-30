@@ -798,6 +798,10 @@ button,input{font:inherit;color:inherit}
 .stage .as-card{right:14px;bottom:14px}
 .stage.is-rings{height:min(76vh,680px);min-height:440px}
 .stage.is-mosaic{height:min(70vh,620px);min-height:420px}
+.stage.is-tall{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.stage.is-tall #ball{position:relative;inset:auto;width:100%;min-height:100%}
+.roster-more{display:flex;justify-content:center;margin-top:10px}
+.stage.is-ranking{height:min(62vh,560px);min-height:360px}
 
 /* ── 底栏 ── */
 .bar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:11px 16px;border-top:1px solid var(--line);background:rgba(var(--shadow-col),.015)}
@@ -1023,6 +1027,7 @@ body.pub-open{overflow:hidden}
       <span class="meta" id="dataMeta"></span>
     </div>
     <div class="roster-grid" id="roster"></div>
+    <div class="roster-more"><button type="button" class="btn" id="rosterMore" hidden></button></div>
   </section>
 </main>
 
@@ -3320,10 +3325,10 @@ body.pub-open{overflow:hidden}
       c.fillStyle = theme.ink;
       c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
       c.fillText('互动榜单', m, m + 28);
-      c.fillStyle = subCol; c.font = '500 12.5px ' + F;
-      c.fillText('按 xcircle 互动分排序 · 回复3 / 引用2 / 提及1.5 / 转发1 · ' + items.length + ' 人', m, m + 50);
+      c.fillStyle = subCol; c.font = '500 13px ' + F;
+      c.fillText('按 xcircle 互动分排序 · 回复3 / 引用2 / 提及1.5 / 转发1 · ' + items.length + ' 人', m, m + 51);
       if (this.opts.owner && this.opts.owner.handle) {
-        c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 13.5px ' + F;
+        c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 14px ' + F;
         c.fillText('@' + this.opts.owner.handle, w - m, m + 28);
       }
       const top = m + 72, bottom = h - Math.max(18, m * 0.5);
@@ -3334,18 +3339,18 @@ body.pub-open{overflow:hidden}
         c.fillText('暂无互动数据', m, top + 24);
         c.restore(); return;
       }
-      const cols = n <= 10 ? 1 : n <= 24 ? 2 : n <= 56 ? 3 : 4;
+      // 最多 3 列；人多时由外层舞台纵向滚动（app 会把 #ball 加高到 rows*56+标题），不再压扁字号
+      const cols = n <= 10 ? 1 : n <= 24 ? 2 : 3;
       const rows = Math.ceil(n / cols);
       const colGap = cols > 1 ? 24 : 0;
       const colW = (w - m * 2 - colGap * (cols - 1)) / cols;
-      const rowH = Math.min(58, (bottom - top) / rows);
+      const rowH = Math.max(40, Math.min(56, (bottom - top) / rows));
       const showRank = this.opts.showRank !== false;
       const showLabels = this.opts.showLabels !== false;
       const showCounts = this.opts.showCounts !== false;
-      const rankW = showRank ? Math.round(rowH * 0.62) : 0;
-      const avD = Math.max(14, Math.min(44, rowH - 9));
-      const fsN = Math.max(10, Math.min(16, Math.round(rowH * 0.33)));
-      const fsS = Math.max(9.5, Math.min(14, Math.round(rowH * 0.30)));
+      const fsN = 16, fsS = 14, fsSub = 11;
+      const rankW = showRank ? 34 : 0;
+      const avD = 40;
       const maxVal = Math.max(0.001, items[0].value);
       const painted = [];
       items.forEach((p, i) => {
@@ -3353,54 +3358,53 @@ body.pub-open{overflow:hidden}
         const x0 = m + col * (colW + colGap);
         const yc = top + row * rowH + rowH / 2;
         const bx = x0 + rankW, bw = colW - rankW;
-        // 行底
+        // 行底（圆角胶囊）+ 按最高分归一的比例色条
         c.fillStyle = theme.dark ? 'rgba(245,239,224,.05)' : 'rgba(43,36,23,.032)';
         c.beginPath();
-        if (c.roundRect) c.roundRect(bx, yc - rowH / 2 + 2, bw, rowH - 4, Math.min(9, rowH * 0.3)); else c.rect(bx, yc - rowH / 2 + 2, bw, rowH - 4);
+        if (c.roundRect) c.roundRect(bx, yc - 24, bw, 48, 12); else c.rect(bx, yc - 24, bw, 48);
         c.fill();
-        // 分数条（按最高分归一）
         const gcol = (this.groupColor && this.groupColor.get(p.group)) || theme.accent;
-        const barW = Math.max(8, bw * Math.min(1, p.value / maxVal));
-        c.save(); c.globalAlpha = theme.dark ? 0.20 : 0.15; c.fillStyle = gcol;
+        const barW = Math.max(16, bw * Math.min(1, p.value / maxVal));
+        c.save(); c.globalAlpha = theme.dark ? 0.22 : 0.16; c.fillStyle = gcol;
         c.beginPath();
-        if (c.roundRect) c.roundRect(bx, yc - rowH / 2 + 2, barW, rowH - 4, Math.min(9, rowH * 0.3)); else c.rect(bx, yc - rowH / 2 + 2, barW, rowH - 4);
+        if (c.roundRect) c.roundRect(bx, yc - 24, barW, 48, 12); else c.rect(bx, yc - 24, barW, 48);
         c.fill(); c.restore();
-        // 名次
-        c.textBaseline = 'middle';
+        // 名次（两位数完整显示）
         if (showRank) {
-          c.textAlign = 'left';
-          c.fillStyle = i < 3 ? theme.accent : (theme.dark ? 'rgba(245,239,224,.45)' : 'rgba(43,36,23,.38)');
-          c.font = (i < 3 ? '700 ' : '600 ') + Math.max(10.5, Math.round(rowH * 0.33)) + 'px ' + F;
-          c.fillText(String(i + 1).padStart(2, '0'), x0 + 1, yc + 0.5);
+          c.textAlign = 'left'; c.textBaseline = 'middle';
+          c.fillStyle = i < 3 ? theme.accent : (theme.dark ? 'rgba(245,239,224,.52)' : 'rgba(43,36,23,.42)');
+          c.font = (i < 3 ? '700 ' : '600 ') + (i < 3 ? 19 : 17) + 'px ' + F;
+          c.fillText(String(i + 1).padStart(2, '0'), x0 + 1, yc + 1);
         }
         // 头像
         const avX = bx + 4 + avD / 2;
         this._paintAvatar(c, p, avX, yc, avD / 2, (this.groupColor && this.groupColor.get(p.group)) || null);
         painted.push({ p: p, px: avX, py: yc, radius: avD / 2, z: 1, edge: 1, dx: 1, dy: 1, sh: 0 });
-        // 文本区
-        const tx = avX + avD / 2 + Math.max(6, rowH * 0.16);
-        const rightW = showCounts ? Math.max(40, fsS * 4.1) : 6;
-        const nameW = Math.max(16, bx + bw - tx - rightW - 8);
-        const twoLine = rowH >= 34 && showLabels && showCounts;
+        const tx = avX + avD / 2 + 10;
+        const textRight = bx + bw - 10;
+        c.textBaseline = 'middle';
+        const scoreTxt = this._fmtScore(p.value) + ' 分';
         if (showLabels) {
-          c.textAlign = 'left'; c.fillStyle = theme.ink;
-          c.font = '600 ' + fsN + 'px ' + F;
-          c.fillText(this._fitName(p.name || p.handle, nameW, fsN), tx, yc - (twoLine ? fsN * 0.34 : 0));
-          if (rowH >= 34 && showCounts) {
-            c.fillStyle = subCol;
-            c.font = '500 ' + Math.max(8.5, Math.round(fsS * 0.80)) + 'px ' + F;
-            c.fillText(this._fitName('@' + p.handle, nameW, fsS * 0.8), tx, yc + fsN * 0.68);
+          // 第一行：名字（左） + 分数（右，预留 68px）
+          c.textAlign = 'left'; c.fillStyle = theme.ink; c.font = '600 ' + fsN + 'px ' + F;
+          c.fillText(this._fitName(p.name || p.handle, Math.max(24, textRight - tx - (showCounts ? 68 : 0)), fsN), tx, yc - 10);
+          // 第二行：@handle（左） + 发出/收到（右）
+          if (showCounts) {
+            c.font = '600 ' + fsSub + 'px ' + F;
+            const sub = '发 ' + this._fmtScore(p.raw && p.raw.sent) + ' · 收 ' + this._fmtScore(p.raw && p.raw.received);
+            c.textAlign = 'right'; c.fillStyle = subCol;
+            c.fillText(sub, textRight + 2, yc + 12);
+            const sw = c.measureText(sub).width;
+            c.textAlign = 'left';
+            c.fillText(this._fitName('@' + p.handle, Math.max(24, textRight - tx - sw - 10), fsSub), tx, yc + 12);
+          } else {
+            c.font = '500 ' + fsSub + 'px ' + F; c.fillStyle = subCol;
+            c.fillText(this._fitName('@' + p.handle, Math.max(24, textRight - tx), fsSub), tx, yc + 12);
           }
         }
         if (showCounts) {
-          c.textAlign = 'right'; c.fillStyle = theme.ink;
-          c.font = '700 ' + fsS + 'px ' + F;
-          c.fillText(this._fmtScore(p.value) + ' 分', bx + bw - 8, yc - (rowH >= 34 ? fsS * 0.22 : 0));
-          if (rowH >= 34) {
-            c.fillStyle = subCol;
-            c.font = '500 ' + Math.max(8.5, Math.round(fsS * 0.78)) + 'px ' + F;
-            c.fillText('发 ' + this._fmtScore(p.raw && p.raw.sent) + ' · 收 ' + this._fmtScore(p.raw && p.raw.received), bx + bw - 8, yc + fsS * 0.80);
-          }
+          c.textAlign = 'right'; c.fillStyle = theme.ink; c.font = '700 ' + fsS + 'px ' + F;
+          c.fillText(scoreTxt, textRight + 2, showLabels ? yc - 10 : yc);
         }
       });
       this.painted = painted;
@@ -3565,8 +3569,9 @@ body.pub-open{overflow:hidden}
       const showCounts = this.opts.showCounts !== false;
       const painted = [];
       const champ = items[0];
-      const heroR = Math.min(cardH * 0.24, cardW * 0.10, 96);
-      const heroY = cardY + cardH * 0.30;
+      // 冠军与迷你头像行的纵向空间都按卡片高度比例计算，矮舞台（560px）也不会互相压住
+      const heroR = Math.min(cardH * 0.20, cardW * 0.095, 92);
+      const heroY = cardY + cardH * 0.265;
       // 冠军背光
       const halo = c.createRadialGradient(cx, heroY, heroR * 0.6, cx, heroY, heroR * 1.9);
       halo.addColorStop(0, theme.dark ? 'rgba(224,170,75,.22)' : 'rgba(224,170,75,.20)');
@@ -3579,17 +3584,17 @@ body.pub-open{overflow:hidden}
       if (showLabels) {
         c.fillStyle = theme.ink;
         c.font = '700 ' + Math.round(clamp(w * 0.030, 22, 34)) + 'px ' + F;
-        c.fillText(this._fitName(champ.name || champ.handle, cardW * 0.6, 28), cx, heroY + heroR + 38);
+        c.fillText(this._fitName(champ.name || champ.handle, cardW * 0.6, 28), cx, heroY + heroR + 32);
         c.fillStyle = subCol; c.font = '500 13px ' + F;
-        c.fillText('@' + champ.handle + ' · 最常互动', cx, heroY + heroR + 60);
+        c.fillText('@' + champ.handle + ' · 最常互动', cx, heroY + heroR + 53);
       }
       if (showCounts) {
         c.fillStyle = theme.accent; c.font = '700 22px ' + F;
-        c.fillText(this._fmtScore(champ.value) + ' 分', cx, heroY + heroR + (showLabels ? 92 : 38));
+        c.fillText(this._fmtScore(champ.value) + ' 分', cx, heroY + heroR + (showLabels ? 84 : 34));
       }
       // 第 2 / 3 名
       const sideR = heroR * 0.56;
-      const sideY = Math.min(heroY + heroR * 0.62, cardY + cardH - 210);
+      const sideY = Math.min(heroY + heroR * 0.62, cardY + cardH - (cardH < 460 ? 176 : 196));
       [[1, cardX + cardW * 0.20, '亚军'], [2, cardX + cardW * 0.80, '季军']].forEach((conf) => {
         const p = items[conf[0]]; if (!p) return;
         const ox = conf[1], oy = sideY;
@@ -3602,18 +3607,18 @@ body.pub-open{overflow:hidden}
         c.textAlign = 'center';
         if (showLabels) {
           c.fillStyle = theme.ink; c.font = '600 14.5px ' + F;
-          c.fillText(this._fitName(p.name || p.handle, cardW * 0.26, 14.5), ox, oy + sideR + 24);
+          c.fillText(this._fitName(p.name || p.handle, cardW * 0.26, 14.5), ox, oy + sideR + 22);
         }
         if (showCounts) {
           c.fillStyle = theme.accent; c.font = '600 12.5px ' + F;
-          c.fillText(this._fmtScore(p.value) + ' 分', ox, oy + sideR + (showLabels ? 43 : 24));
+          c.fillText(this._fmtScore(p.value) + ' 分', ox, oy + sideR + (showLabels ? 40 : 22));
         }
       });
       // 4 名以后：迷你头像一排（最多 11 个）
       const rest = items.slice(3, 14);
       if (rest.length) {
-        const rowY = cardY + cardH - 92;
-        const rr = Math.min(24, Math.max(14, (cardW - 120) / (rest.length * 2.5)));
+        const rowY = cardY + cardH - 86;
+        const rr = Math.min(cardH < 460 ? 20 : 24, Math.max(13, (cardW - 120) / (rest.length * 2.5)));
         const step = Math.min(86, (cardW - m * 2) / Math.max(1, rest.length));
         const x0 = cx - step * (rest.length - 1) / 2;
         rest.forEach(function (p, i) {
@@ -3648,7 +3653,10 @@ body.pub-open{overflow:hidden}
       const ratio = this._ratioOf(this.opts.mosaicRatio);
       const m = Math.max(8, Math.min(w, h) * 0.04);
       let pw = w - m * 2, ph = pw * ratio[1] / ratio[0];
-      if (ph > h - m * 2) { ph = h - m * 2; pw = ph * ratio[0] / ratio[1]; }
+      if (h > w * 1.12) {
+        // 多人滚动大画布（app 为拼图人数多时把 #ball 加高）：铺满整幅高度，头像保持大尺寸可读
+        pw = w - m * 2; ph = h - m * 2;
+      } else if (ph > h - m * 2) { ph = h - m * 2; pw = ph * ratio[0] / ratio[1]; }
       const px = (w - pw) / 2, py = (h - ph) / 2;
       c.save();
       c.shadowColor = 'rgba(50,35,15,.18)';
@@ -4298,9 +4306,10 @@ body.pub-open{overflow:hidden}
     async _sprites() {
       const run = (this._spriteRun = (this._spriteRun || 0) + 1);
       const theme = this.theme;
-      const inView = new Set(this.view);
-      const queue = this.all.slice().sort((x, y) => (inView.has(y) ? 1 : 0) - (inView.has(x) ? 1 : 0));
-      const CONCURRENCY = 14; // 提高并发，50+ 人时头像更快铺满
+      // 只加载当前视图（前 N 人）需要的头像：173 人时默认 24 人只需 24 个头像请求，
+      // 切到 50/全部 时 setItems 会再次进入这里，按需加载新增的那部分（已加载的走缓存）。
+      const queue = this.view.slice();
+      const CONCURRENCY = 20;
       if (!this._imgCache) this._imgCache = new Map();
       const cache = this._imgCache;
       const proxied = () => null; // 第三方图片代理无 CORS 头且会拖慢加载，统一直连 pbs（其本身带 ACAO:*）
@@ -4372,7 +4381,7 @@ body.pub-open{overflow:hidden}
       };
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
       if (this._spriteRun !== run) return;
-      this.all.forEach(p => { if (!p.sprite) { if (p.sprite && p.sprite[0]) this._glDropSprite(p.sprite[0]); p.sprite = avatarTile(null, p, theme); } });
+      queue.forEach(p => { if (!p.sprite) { p.sprite = avatarTile(null, p, theme); } });
       done = total;
       emit();
       if (this._spriteRun !== run) return;
@@ -4425,7 +4434,7 @@ body.pub-open{overflow:hidden}
   var API = 'https://api.fxtwitter.com/2/profile/';
   var API_V1 = 'https://api.fxtwitter.com/';
   var CACHE_KEY = 'orbit:v4:last';
-  var CACHE_TTL = 10 * 60 * 1000;
+  var CACHE_TTL = 30 * 60 * 1000; // 30 分钟；每个 handle 独立缓存，切回旧账号也秒开
   /* xcircle.me 公开的互动权重：回复 3、引用 2、提及 1.5、转发 1；30 天减半 */
   var W = { reply: 3, quote: 2, mention: 1.5, repost: 1 };
   var DAY = 86400;
@@ -4439,9 +4448,11 @@ body.pub-open{overflow:hidden}
   var form = $('lookup'), input = $('handle'), goBtn = $('go'), statusEl = $('status');
   var avatarEl = $('avatar'), pnameEl = $('pname'), phandleEl = $('phandle'), numsEl = $('nums');
   var legendEl = $('legend'), topNEl = $('topN'), playBtn = $('play'), speedEl = $('speed'), speedOut = $('speedOut'), rangeSeg = $('rangeSeg');
-  var stageEl = $('stage'), rosterEl = $('roster'), viewSeg = $('viewSeg'), swatchesEl = $('swatches');
+  var stageEl = $('stage'), rosterEl = $('roster'), viewSeg = $('viewSeg'), swatchesEl = $('swatches'), ballHost = $('ball');
   var loading = false;
-var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全部忽略
+var loadSeq = 0;
+var rosterExpanded = false; // 名单默认只渲染前 40 行，173 人时 DOM 不再重建全部行，展开后可看全部
+var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的结果全部忽略
   var videoBusy = false;
   var lastQuery = '';
   var retryBtn = $('retry');
@@ -4835,7 +4846,7 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
       var real = rec.types.reply || rec.types.quote || rec.types.repost;
       if (!real && !(u && u.avatar_url)) return;
       var handle = (u && u.screen_name) || k;
-      var avatar = u && u.avatar_url ? String(u.avatar_url).replace('_normal.', '_400x400.') : unavatar(handle);
+      var avatar = u && u.avatar_url ? String(u.avatar_url).replace('_normal.', '_200x200.') : unavatar(handle);
       list.push({
         id: handle,
         name: (u && u.name) || handle,
@@ -4907,7 +4918,8 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
       }
       throw new Error('UPSTREAM');
     }
-    // 第一页并发竞速：count=50（页数少）与 count=20（响应小、成功率高）谁先成功用谁
+    // 第一页并发竞速：count=100 / 50 / 20 三个窗口同时发出，谁先成功用谁（并记住该窗口用于后续页）
+    // 快网用 100 条/页翻页次数最少；大响应慢或超时时 50/20 会先回来，小窗口自动接管。
     async function getFirstPage() {
       function firstOk(promises) {
         return new Promise(function (resolve, reject) {
@@ -4918,9 +4930,16 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
         });
       }
       for (var tries = 0; tries < 2; tries++) {
-        var a = api(base + '/statuses?count=50&with_replies=1', 15000).then(function (r) { count = 50; return r; });
-        var b = api(base + '/statuses?count=20&with_replies=1', 22000).then(function (r) { count = 20; return r; });
-        try { return await firstOk([a, b]); } catch (e) { await sleep(500 + tries * 700); }
+        var mk = function (cnt, ms, mustBeNonEmpty) {
+          return api(base + '/statuses?count=' + cnt + '&with_replies=1', ms).then(function (r) {
+            if (mustBeNonEmpty && (!r || !Array.isArray(r.results) || !r.results.length)) throw new Error('EMPTY');
+            count = cnt; return r;
+          });
+        };
+        var a = mk(100, 17000, true);
+        var b = mk(50, 15000, true);
+        var c = mk(20, 22000, false);
+        try { return await firstOk([a, b, c]); } catch (e) { await sleep(450 + tries * 650); }
       }
       throw new Error('UPSTREAM');
     }
@@ -4961,7 +4980,7 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
     })();
   }
   function fetchConversations(posts, onEach) {
-    var list = [], done = 0, failed = 0, idx = 0, CONC = 5;
+    var list = [], done = 0, failed = 0, idx = 0, CONC = 6;
     if (!posts.length) return Promise.resolve({ list: list, tried: 0, failed: 0, done: 0 });
     function worker() {
       if (idx >= posts.length) return Promise.resolve();
@@ -4999,9 +5018,11 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
       fetchedAt: c.fetchedAt || Date.now(), partial: !!c.partial, meta: c.meta || {}
     };
   }
+  function cacheKeyOf(handle) { return 'orbit:v4:h:' + String(handle || '').toLowerCase(); }
   function readCache(handle) {
     try {
-      var raw = localStorage.getItem(CACHE_KEY);
+      // 优先按 handle 分桶读取（每个账号独立缓存），再回退到“最近一次”键
+      var raw = localStorage.getItem(cacheKeyOf(handle)) || localStorage.getItem(CACHE_KEY);
       if (!raw) return null;
       var c = JSON.parse(raw);
       if (!c || !c.handle || c.handle.toLowerCase() !== handle.toLowerCase()) return null;
@@ -5009,7 +5030,12 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
     } catch (e) { return null; }
   }
   function writeCache(handle, data) {
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ handle: handle, t: Date.now(), data: data })); } catch (e) { /* 忽略 */ }
+    try {
+      var obj = { handle: handle, t: Date.now(), data: data };
+      var txt = JSON.stringify(obj);
+      localStorage.setItem(cacheKeyOf(handle), txt);
+      localStorage.setItem(CACHE_KEY, txt);
+    } catch (e) { /* 忽略：隐私模式或配额满 */ }
   }
 
   function renderDataMeta() {
@@ -5177,8 +5203,10 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
     rosterEl.innerHTML = '';
     if (!current) return;
     var inView = new Set(list.map(function (p) { return p.handle.toLowerCase(); }));
-    $('rosterHint').textContent = '共 ' + current.people.length + ' 人互动，当前圈内 ' + list.length + ' 人 · 取消勾选某人，后面的人会自动补位';
-    current.people.forEach(function (p, idx) {
+    var allPeople = current.people;
+    $('rosterHint').textContent = '共 ' + allPeople.length + ' 人互动，当前圈内 ' + list.length + ' 人 · 取消勾选某人，后面的人会自动补位';
+    var shown = rosterExpanded ? allPeople.length : Math.min(40, allPeople.length);
+    allPeople.slice(0, shown).forEach(function (p, idx) {
       var k = p.handle.toLowerCase();
       var out = current.exclude.has(k);
       var inCur = inView.has(k);
@@ -5209,6 +5237,13 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
       row.addEventListener('click', function () { toggleExclude(k); });
       rosterEl.appendChild(row);
     });
+    var more = $('rosterMore');
+    if (more) {
+      if (allPeople.length > 40) {
+        more.hidden = false;
+        more.textContent = rosterExpanded ? '收起名单（只看前 40 人）' : '展开全部 ' + allPeople.length + ' 人';
+      } else more.hidden = true;
+    }
   }
 
   function toggleExclude(k) {
@@ -5219,6 +5254,54 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
     syncUrl();
   }
 
+  function _clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  /* 多人时榜单/拼图允许内容比舞台更高（舞台内滚动），保证字体、头像尺寸始终可读：
+     - 榜单：每行 56px、最多 3 列；高度 = 标题区 + rows*56 + 底部
+     - 拼图：目标格边长 58–96px；按宽度算列数，再把高度撑到刚好容纳所有行（有上限，防超大画布） */
+  function tallHeightFor(view, n, W) {
+    W = W || ballHost.clientWidth || 1018;
+    if (!n) return 0;
+    if (view === 'ranking') {
+      var m = Math.round(_clampN(W * 0.04, 20, 44));
+      var colsR = n <= 10 ? 1 : n <= 24 ? 2 : 3;
+      var rowsR = Math.ceil(n / colsR);
+      return Math.ceil(m + 72 + rowsR * 56 + Math.max(18, m * 0.5) + 8);
+    }
+    if (view === 'mosaic') {
+      var pad = Math.round(W * 0.055);
+      var gap = Math.round(W * _clampN((prefs.mosaicGap == null ? 12 : prefs.mosaicGap) / 420, 0, 0.1));
+      var labelUnit = prefs.showLabels ? (prefs.showCounts ? 0.46 : 0.24) : 0;
+      var target = _clampN(W * 0.075, 58, 96);
+      var availW = W - pad * 2;
+      var hs = Math.max(15, Math.round(W * 0.038));
+      var topPad = pad + Math.round(hs * 2.2);
+      for (var tries = 0; tries < 12; tries++) {
+        var cols = Math.max(1, Math.min(n, Math.floor((availW + gap) / (target + gap))));
+        var rows = Math.ceil(n / cols);
+        var need = topPad + rows * target * (1 + labelUnit) + (rows - 1) * gap + pad;
+        if (need <= 5600 || target <= 40) return Math.ceil(need);
+        target -= 4;
+      }
+      return 5600;
+    }
+    return 0;
+  }
+  function syncTallHost(n) {
+    var isTall = prefs.view === 'mosaic' || prefs.view === 'ranking';
+    stageEl.classList.toggle('is-tall', isTall);
+    if (!isTall) {
+      if (ballHost.style.height) { ballHost.style.height = ''; try { ball._resize(); } catch (e) { /* 忽略 */ } }
+      return;
+    }
+    var baseH = stageEl.clientHeight || 560;
+    var need = Math.max(baseH, tallHeightFor(prefs.view, n, ballHost.clientWidth || 1018));
+    ballHost.style.height = need + 'px';
+    // 滚动条出现后可用宽度会变窄，按新宽度重算一次高度，避免列数变化导致底部留白/裁切
+    var wNow = ballHost.clientWidth || 1018;
+    var need2 = Math.max(baseH, tallHeightFor(prefs.view, n, wNow));
+    if (Math.abs(need2 - need) > 4) ballHost.style.height = need2 + 'px';
+    try { ball._resize(); } catch (e) { /* 忽略 */ }
+  }
   function showList(keepView) {
     if (!current) return;
     var list = visibleList();
@@ -5232,9 +5315,11 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
     ball.opts.mosaicGap = prefs.mosaicGap;
     ball.opts.mosaicShape = prefs.mosaicShape;
     ball.filterKey = 'all';
+    // 先切舞台 class / 内容高度（决定 H），再 setItems 渲染，避免先渲染再 resize 的闪动
+    ['rings', 'mosaic', 'ranking', 'bubble', 'recap'].forEach(function (m) { stageEl.classList.toggle('is-' + m, prefs.view === m); });
+    syncTallHost(list.length);
     ball.setItems(list);
     if (!keepView) ball.reset(true);
-    ['rings', 'mosaic', 'ranking', 'bubble', 'recap'].forEach(function (m) { stageEl.classList.toggle('is-' + m, prefs.view === m); });
     renderLegend(list);
     renderTopN();
     renderRoster(list);
@@ -5268,6 +5353,7 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
       if (k && people.some(function (p) { return p.handle.toLowerCase() === k; })) ex.add(k);
     });
     pendingExclude = [];
+    rosterExpanded = false;
     current = {
       handle: handle, people: people, profile: data.profile,
       scanned: data.scanned || 0, exclude: ex,
@@ -5283,7 +5369,7 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
     ball._paintSky();
     var prof = data.profile || {};
     var ownerHandle = prof.screen_name || handle;
-    var ownerAvatar = prof.avatar_url ? String(prof.avatar_url).replace('_normal.', '_400x400.') : unavatar(ownerHandle);
+    var ownerAvatar = prof.avatar_url ? String(prof.avatar_url).replace('_normal.', '_200x200.') : unavatar(ownerHandle);
     ball.opts.owner = { name: prof.name || handle, handle: ownerHandle, avatar: ownerAvatar };
     renderProfile(data.profile);
     renderDataMeta();
@@ -5320,7 +5406,7 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
       try {
         setProgress(62);
         applyData(handle, Object.assign(hydrateData(cached.data, handle), { fromCache: true }));
-        say('已从本地缓存秒开 @' + handle + '（10 分钟内有效，点「刷新」强制更新）');
+        say('已从本地缓存秒开 @' + handle + '（30 分钟内有效，点「刷新」强制更新）');
         loading = false; goBtn.disabled = false; refreshBtn.disabled = false;
         return;
       } catch (e) { /* 缓存坏了走网络 */ }
@@ -5408,7 +5494,7 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
         return x && x.id && x.author && String(x.author.screen_name || '').toLowerCase() === tl && Number(x.replies) > 0 && !(x.replying_to && String(x.replying_to.screen_name || '').toLowerCase() === tl);
       }).sort(function (a, b) {
         return (Number(b.replies) || 0) - (Number(a.replies) || 0) || (Number(b.created_timestamp) || 0) - (Number(a.created_timestamp) || 0);
-      }).slice(0, 24);
+      }).slice(0, 12); // 最多补读 12 帖，控制收尾等待（时间线本身已覆盖绝大多数双向对话）
       acc.convTried = posts.length;
       setProgress(Math.max(progressValue, 55));
       var addedSince = 0;
@@ -5615,6 +5701,21 @@ var loadSeq = 0; // 每次 load 递增；新加载接管后旧请求的结果全
   if (postBtn) postBtn.addEventListener('click', function () {
     if (!current || videoBusy) return;
     openPublish();
+  });
+  if ($('rosterMore')) $('rosterMore').addEventListener('click', function () {
+    rosterExpanded = !rosterExpanded;
+    renderRoster(visibleList());
+  });
+  // 窗口尺寸变化时，滚动大视图（拼图/榜单）要按新宽度重算列数与内容高度
+  window.addEventListener('resize', function () {
+    if (!current) return;
+    clearTimeout(tallResizeTimer);
+    tallResizeTimer = setTimeout(function () {
+      if (prefs.view === 'mosaic' || prefs.view === 'ranking') {
+        syncTallHost(ball.view.length);
+        ball.dirty = true;
+      }
+    }, 150);
   });
 
   $('download').addEventListener('click', function () {
