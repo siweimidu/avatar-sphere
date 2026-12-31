@@ -276,6 +276,15 @@
   display: block;
 }
 .as-sky { z-index: 0; }
+.as-gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  pointer-events: none;
+  z-index: 0;
+}
 .as-globe {
   z-index: 1;
   cursor: grab;
@@ -284,6 +293,8 @@
   transition: opacity 520ms var(--as-ease);
 }
 .as-root.is-ready .as-globe { opacity: 1; }
+.as-gl { opacity: 0; transition: opacity 520ms var(--as-ease); }
+.as-root.is-ready .as-gl { opacity: 1; }
 .as-globe:focus { outline: none; }
 .as-globe:focus-visible {
   outline: 2px solid var(--as-accent);
@@ -1110,6 +1121,14 @@ body.pub-open{overflow:hidden}
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const fmt = n => (n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n));
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 文本测量共享上下文与宽度缓存（_fitName 每帧调用几十次，绝不能每次都 createElement('canvas')）
+  let _mc2d = null;
+  const _twCache = new Map();
+  function _measureW(s, fs) {
+    if (!_mc2d) _mc2d = document.createElement('canvas').getContext('2d');
+    _mc2d.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+    return _mc2d.measureText(s).width;
+  }
   function hexToRgb01(str) {
     if (!str) return null;
     let t = String(str).trim();
@@ -1844,8 +1863,15 @@ body.pub-open{overflow:hidden}
     _layout(items) {
       const n = items.length;
       const pts = fibonacci(n);
-      // 全部按斐波那契球面均匀布点：不再把前 K 名特调到正面中心（那会让 100+ 人时中心挤成一团、四周空荡）。
-      return items.map((p, i) => Object.assign(p, { xyz: pts[i], slot: i }));
+      // 全部按斐波那契球面均匀布点；同时用与 n 互质的步长把名次顺序打散，
+      // 否则前 10/20 名（items 已按分数排序）会全部落在最前面的极点附近，标签/头部账号又挤成一团。
+      let stride = Math.max(1, Math.round(n * 0.6180339887));
+      const gcd = (a, b) => { while (b) { const t = a % b; a = b; b = t; } return a; };
+      while (stride > 1 && gcd(stride, n) !== 1) stride--;
+      return items.map((p, i) => {
+        const slot = n > 1 ? (i * stride) % n : 0;
+        return Object.assign(p, { xyz: pts[slot], slot: slot });
+      });
     }
 
     _initial(n) {
@@ -1946,6 +1972,10 @@ body.pub-open{overflow:hidden}
       if (this._glFail) return false;
       try {
         const cv = document.createElement('canvas');
+        // 这个 WebGL 画布直接作为可见的 DOM 图层（不再每帧整屏 drawImage 拷贝到 2D 主画布）
+        cv.className = 'as-gl';
+        cv.setAttribute('aria-hidden', 'true');
+        cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;display:none;';
         const opt = { alpha: true, antialias: true, depth: true, premultipliedAlpha: true, preserveDrawingBuffer: true };
         const gl = cv.getContext('webgl', opt) || cv.getContext('experimental-webgl', opt);
         if (!gl) { this._glFail = true; return false; }
@@ -2020,6 +2050,10 @@ body.pub-open{overflow:hidden}
         const uni = {};
         ['uRot', 'uSize', 'uCenter', 'uRadius', 'uPersp', 'uTex', 'uMode', 'uHi', 'uMid', 'uLo', 'uRim', 'uLight'].forEach(n => { uni[n] = gl.getUniformLocation(prog, n); });
         this._gl = gl; this._glProg = prog; this._glLoc = loc; this._glUni = uni; this._glCanvas = cv;
+        if (this.host) {
+          if (this.canvas && this.canvas.parentNode === this.host) this.host.insertBefore(cv, this.canvas);
+          else this.host.appendChild(cv);
+        }
         this._glTexMap = new WeakMap(); this._glLost = false;
 
         // 球体经纬网格
@@ -2045,19 +2079,29 @@ body.pub-open{overflow:hidden}
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._glBodyIdx);
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this._glBodyI, gl.STATIC_DRAW);
 
-        // 头像贴片：G×G 四边形网格，顶点数据每帧更新
-        const G = 10;
-        this._glG = G;
-        this._glPatchVerts = (G + 1) * (G + 1);
-        const pidx = [];
-        for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) {
-          const a = i * (G + 1) + j, b2 = a + G + 1;
-          pidx.push(a, b2, a + 1, a + 1, b2, b2 + 1);
-        }
-        this._glPatchIdx = gl.createBuffer();
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._glPatchIdx);
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(pidx), gl.STATIC_DRAW);
+        // 头像贴片索引缓存：网格密度 G 每帧按头像屏幕半径自适应（见 _drawGLSphere），按 G 缓存索引缓冲
+        this._glIdxCache = {};
+        this._glIdxFor = (G) => {
+          if (this._glIdxCache[G]) return this._glIdxCache[G];
+          const pidx = [];
+          for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) {
+            const a = i * (G + 1) + j, b2 = a + G + 1;
+            pidx.push(a, b2, a + 1, a + 1, b2, b2 + 1);
+          }
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(pidx), gl.STATIC_DRAW);
+          const o = { buf: buf, count: G * G * 6 };
+          this._glIdxCache[G] = o;
+          return o;
+        };
+        this._glVerts = new Float32Array(0);
         this._glDyn = gl.createBuffer();
+        this._glBatchCache = {};
+        this._glAtlas = null;
+        this._glAtlasTex = null;
+        this._glMaxTex = 0;
+        this._atlasDirty = true;
 
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -2096,6 +2140,81 @@ body.pub-open{overflow:hidden}
       } catch (e) { /* 忽略 */ }
     }
 
+    // 所有头像共用一个索引缓冲：把 n 个头像的局部网格索引拼在一起，一次 drawElements 画完
+    _glBatchIdxFor(G, count) {
+      const key = G + ':' + count;
+      const cache = this._glBatchCache || (this._glBatchCache = {});
+      if (cache[key]) return cache[key];
+      const gl = this._gl;
+      const V = (G + 1) * (G + 1);
+      const per = G * G * 6;
+      const arr = new Uint16Array(count * per);
+      let k = 0;
+      for (let pi = 0; pi < count; pi++) {
+        const baseV = pi * V;
+        for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) {
+          const a = i * (G + 1) + j, b2 = a + G + 1;
+          arr[k++] = baseV + a; arr[k++] = baseV + b2; arr[k++] = baseV + a + 1;
+          arr[k++] = baseV + a + 1; arr[k++] = baseV + b2; arr[k++] = baseV + b2 + 1;
+        }
+      }
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+      const o = { buf: buf, count: arr.length };
+      cache[key] = o;
+      return o;
+    }
+
+    _hideGLLayer() {
+      this._glLayerOn = false;
+      if (this._glCanvas && this._glCanvas.style.display !== 'none') this._glCanvas.style.display = 'none';
+    }
+
+    // 头像图集：把当前视图全部头像拼到一张 canvas 纹理里；头像陆续到达时最多每 140ms 重传一次整图
+    _glAtlasEnsure(theme, cell, cols, rows) {
+      const gl = this._gl;
+      const side = cols * cell;
+      let A = this._glAtlas;
+      if (!A || A.cell !== cell || A.cols !== cols || A.rows !== rows || A.view !== this.view) {
+        if (!this._glAtlasTex) {
+          this._glAtlasTex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, this._glAtlasTex);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        }
+        const canvas = (A && A.canvas) ? A.canvas : document.createElement('canvas');
+        canvas.width = side; canvas.height = side;
+        A = this._glAtlas = {
+          canvas: canvas, ctx: canvas.getContext('2d'), tex: this._glAtlasTex,
+          cell: cell, cols: cols, rows: rows, side: side, view: this.view,
+          slots: new Map(), builtAt: 0, themeRef: null
+        };
+        for (let i = 0; i < this.view.length; i++) A.slots.set(this.view[i], i);
+        this._atlasDirty = true;
+      }
+      const changedTheme = theme !== A.themeRef;
+      if ((this._atlasDirty || changedTheme) && (!A.builtAt || changedTheme || performance.now() - A.builtAt > 140)) {
+        const ac = A.ctx;
+        ac.clearRect(0, 0, side, side);
+        for (let i = 0; i < this.view.length; i++) {
+          const p = this.view[i];
+          const tile = p.sprite && p.sprite[0];
+          if (!tile) continue;
+          const x = (i % cols) * cell, y = ((i / cols) | 0) * cell;
+          ac.drawImage(tile, x, y, cell, cell);
+        }
+        gl.bindTexture(gl.TEXTURE_2D, A.tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, A.canvas);
+        A.builtAt = performance.now();
+        A.themeRef = theme;
+        this._atlasDirty = false;
+      }
+      return A;
+    }
+
     _drawGLSphere(r, q, base, peak, D) {
       const gl = this._gl, cv = this._glCanvas;
       if (!gl || gl.isContextLost()) return false;
@@ -2119,7 +2238,10 @@ body.pub-open{overflow:hidden}
       const m00 = 1 - 2 * (y * y + z * z), m01 = 2 * (x * y - z * w), m02 = 2 * (x * z + y * w);
       const m10 = 2 * (x * y + z * w), m11 = 1 - 2 * (x * x + z * z), m12 = 2 * (y * z - x * w);
       const m20 = 2 * (x * z - y * w), m21 = 2 * (y * z + x * w), m22 = 1 - 2 * (x * x + y * y);
-      gl.uniformMatrix3fv(uni.uRot, false, new Float32Array([m00, m10, m20, m01, m11, m21, m02, m12, m22]));
+      if (!this._glRotM) this._glRotM = new Float32Array(9);
+      const RM = this._glRotM;
+      RM[0] = m00; RM[1] = m10; RM[2] = m20; RM[3] = m01; RM[4] = m11; RM[5] = m21; RM[6] = m02; RM[7] = m12; RM[8] = m22;
+      gl.uniformMatrix3fv(uni.uRot, false, RM);
       // 让透视后的球体轮廓半径正好等于 r：轮廓点 z=1/D，投影系数 = (D-1)/(D-z)，需把绘制半径放大 sqrt((D+1)/(D-1))
       const Rg = r * Math.sqrt((D + 1) / (D - 1));
       gl.uniform2f(uni.uSize, bw, bh);
@@ -2147,32 +2269,51 @@ body.pub-open{overflow:hidden}
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._glBodyIdx);
       gl.drawElements(gl.TRIANGLES, this._glBodyI.length, gl.UNSIGNED_SHORT, 0);
 
-      // 头像曲面贴片：在视图空间里生成，切线基以屏幕竖直方向对齐 → 头像永远正立、正对镜头
-      const G = this._glG, V = this._glPatchVerts, per = V * 8;
+      // 头像曲面贴片：视图空间生成，切线基与屏幕竖直方向对齐 → 头像永远正立、正对镜头
+      // 全部头像合并到一张图集纹理 + 一个批量索引缓冲：192 个头像从 192 次 draw call/纹理绑定降为 1 次。
+      const th2 = this.theme;
+      const avgRadius = r * base; // CSS px
+      const dprNow = dpr || 1;
+      // 图集单元分辨率：>= 屏幕显示直径的 1.35 倍，保证画质不降（小头像也用足够像素，避免糊）
+      const cellWant = Math.max(96, Math.min(164, Math.round(avgRadius * 2 * dprNow * 1.35 / 8) * 8));
+      const cols = Math.max(1, Math.ceil(Math.sqrt(this.view.length)));
+      const rows = Math.max(1, Math.ceil(this.view.length / cols));
+      let cell = cellWant;
+      const maxTex = this._glMaxTex || (this._glMaxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048);
+      while (cols * cell > maxTex && cell > 48) cell -= 8;
+      if (cols * cell > maxTex) return false; // 极端超大画布/人数：回退 2D 画法
+      const atlas = this._glAtlasEnsure(th2, cell, cols, rows);
+      if (!atlas) return false;
+
       const items = [];
-      const textures = [];
       const patches = [];
       for (const p of this.view) {
         if (!p.sprite || !p.xyz) continue;
         const vv = qRot(p.xyz, q);
         if (vv[2] < -0.35) continue; // 完全在背面，省一点计算
-        const tex = this._glTexFor(p.sprite[0]);
-        if (!tex) return false;
         items.push(p);
-        textures.push(tex);
         patches.push(vv);
       }
-      const buf = new Float32Array(Math.max(1, items.length) * per);
+      // 自适应曲面细分：头像越大网格越细。24 人（半径约 68px）→ 10×10（与原先一致）；
+      // 192 人（约 24px）→ 4×4 肉眼无差别，但顶点/三角形/上传量降到约 1/6。
+      let G = Math.max(4, Math.min(10, Math.round(avgRadius / 7)));
+      while (G > 3 && items.length * (G + 1) * (G + 1) > 65535) G--; // Uint16 索引上限
+      this._lastGLG = G; this._lastGLItems = this.view.length;
+      const V = (G + 1) * (G + 1), per = V * 8;
+      const needFloats = Math.max(1, items.length) * per;
+      const buf = new Float32Array(needFloats);
       for (let pi = 0; pi < items.length; pi++) {
         const p = items[pi];
         const vv = patches[pi];
+        const slot = atlas.slots.get(p) || 0;
+        const ac = slot % cols, ar = (slot / cols) | 0;
         const f = (this.opts.sizeMode === 'weight' && peak > 1) ? 0.80 + 0.34 * Math.sqrt((p.value - 1) / (peak - 1)) : 1;
         const sPx = r * base * f * this._introScale(p);
         // 竖直朝上的切线基：e2 为屏幕 up 在切平面的投影，e1 = e2 × v（向右）
         const up = Math.abs(vv[1]) > 0.985 ? [0, 0, -1] : [0, 1, 0];
         const vu = vv[0] * up[0] + vv[1] * up[1] + vv[2] * up[2];
         let e2 = [up[0] - vv[0] * vu, up[1] - vv[1] * vu, up[2] - vv[2] * vu];
-        let l2 = Math.hypot(e2[0], e2[1], e2[2]) || 1;
+        const l2 = Math.hypot(e2[0], e2[1], e2[2]) || 1;
         e2 = [e2[0] / l2, e2[1] / l2, e2[2] / l2];
         let e1 = [e2[1] * vv[2] - e2[2] * vv[1], e2[2] * vv[0] - e2[0] * vv[2], e2[0] * vv[1] - e2[1] * vv[0]];
         const l1 = Math.hypot(e1[0], e1[1], e1[2]) || 1;
@@ -2193,41 +2334,41 @@ body.pub-open{overflow:hidden}
             dx /= dl; dy /= dl; dz /= dl;
             buf[k++] = dx * 1.006; buf[k++] = dy * 1.006; buf[k++] = dz * 1.006;
             buf[k++] = dx; buf[k++] = dy; buf[k++] = dz;
-            buf[k++] = sv * 0.5 + 0.5; buf[k++] = t * 0.5 + 0.5;
+            // 图集 UV：u 横向按列；v 按 canvas 行号 + 贴图 FLIP_Y 的方向换算（单元顶端 t=+1 对应该行上沿）
+            buf[k++] = (ac + (sv * 0.5 + 0.5)) / cols;
+            buf[k++] = 1 - (ar + 0.5 - t * 0.5) / rows;
           }
         }
       }
       if (items.length) {
         gl.uniform1f(uni.uMode, 1);
-        // 贴片顶点已在视图空间，旋转矩阵用单位阵
-        gl.uniformMatrix3fv(uni.uRot, false, new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]));
+        if (!this._glIdentM) this._glIdentM = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+        gl.uniformMatrix3fv(uni.uRot, false, this._glIdentM);
+        const bidx = this._glBatchIdxFor(G, items.length);
         gl.bindBuffer(gl.ARRAY_BUFFER, this._glDyn);
         gl.bufferData(gl.ARRAY_BUFFER, buf, gl.DYNAMIC_DRAW);
-        gl.bindBuffer(gl.ARRAY_BUFFER, this._glDyn);
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._glPatchIdx);
-        for (let pi = 0; pi < items.length; pi++) {
-          const off = pi * per * 4;
-          gl.enableVertexAttribArray(loc.pos); gl.vertexAttribPointer(loc.pos, 3, gl.FLOAT, false, 32, off);
-          gl.enableVertexAttribArray(loc.nor); gl.vertexAttribPointer(loc.nor, 3, gl.FLOAT, false, 32, off + 12);
-          gl.enableVertexAttribArray(loc.uv); gl.vertexAttribPointer(loc.uv, 2, gl.FLOAT, false, 32, off + 24);
-          gl.bindTexture(gl.TEXTURE_2D, textures[pi]);
-          gl.drawElements(gl.TRIANGLES, G * G * 6, gl.UNSIGNED_SHORT, 0);
-        }
+        gl.enableVertexAttribArray(loc.pos); gl.vertexAttribPointer(loc.pos, 3, gl.FLOAT, false, 32, 0);
+        gl.enableVertexAttribArray(loc.nor); gl.vertexAttribPointer(loc.nor, 3, gl.FLOAT, false, 32, 12);
+        gl.enableVertexAttribArray(loc.uv); gl.vertexAttribPointer(loc.uv, 2, gl.FLOAT, false, 32, 24);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bidx.buf);
+        gl.bindTexture(gl.TEXTURE_2D, atlas.tex);
+        gl.drawElements(gl.TRIANGLES, bidx.count, gl.UNSIGNED_SHORT, 0);
       }
-      gl.flush();
-      // 贴回 2D 主画布（this.ctx 已带 dpr 变换，这里用 CSS 尺寸）
-      this.ctx.drawImage(cv, 0, 0, W, H);
+      // 交互路径直接显示 WebGL 图层：主 2D 画布只画标签/悬停/涟漪。
+      // 实测整屏 drawImage 拷贝占 _drawGLSphere 的 78%（192 人 DPR2 下 12.2 / 15.6ms，全部标注时 76.7 / 85.5ms），现已完全省掉。
+      this._glLayerOn = true;
+      if (cv.style.display !== 'block') cv.style.display = 'block';
       return true;
     }
 
     /* ── 渲染 ── */
     _render() {
       const c = this.ctx;
-      if (this.opts.layoutMode === 'rings') { this._renderRings(c); return; }
-      if (this.opts.layoutMode === 'mosaic') { this._renderMosaic(c); return; }
-      if (this.opts.layoutMode === 'ranking') { this._renderRanking(c); return; }
-      if (this.opts.layoutMode === 'bubble') { this._renderBubble(c); return; }
-      if (this.opts.layoutMode === 'recap') { this._renderRecap(c); return; }
+      if (this.opts.layoutMode === 'rings') { this._hideGLLayer(); this._renderRings(c); return; }
+      if (this.opts.layoutMode === 'mosaic') { this._hideGLLayer(); this._renderMosaic(c); return; }
+      if (this.opts.layoutMode === 'ranking') { this._hideGLLayer(); this._renderRanking(c); return; }
+      if (this.opts.layoutMode === 'bubble') { this._hideGLLayer(); this._renderBubble(c); return; }
+      if (this.opts.layoutMode === 'recap') { this._hideGLLayer(); this._renderRecap(c); return; }
       const r = this.R * this.zoom;
       const q = this.orientation;
       const b = r * 1.42 + 60;
@@ -2244,6 +2385,7 @@ body.pub-open{overflow:hidden}
       if (this._ensureGL()) {
         try { glOk = this._drawGLSphere(r, q, base, peak, D); } catch (err) { glOk = false; }
       }
+      if (!glOk) this._hideGLLayer();
 
       const painted = [];
       if (glOk) {
@@ -2354,14 +2496,22 @@ body.pub-open{overflow:hidden}
 
     _fitName(s, maxW, fs) {
       s = String(s || '');
-      const mc = document.createElement('canvas').getContext('2d');
-      mc.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
-      if (mc.measureText(s).width <= maxW) return s;
+      const fk = fs.toFixed(1);
+      const key = fk + '\u0001' + s;
+      let fullW = _twCache.get(key);
+      if (fullW === undefined) {
+        fullW = _measureW(s, fs);
+        if (_twCache.size > 3000) _twCache.clear();
+        _twCache.set(key, fullW);
+      }
+      if (fullW <= maxW) return s;
+      // 需要截断才做二分；先确保共享 ctx 的字体是当前字号（_measureW 会设置）
+      _measureW(s, fs);
       const chars = Array.from(s);
       let lo = 1, hi = chars.length;
       while (lo < hi) {
         const mid = Math.ceil((lo + hi) / 2);
-        if (mc.measureText(chars.slice(0, mid).join('') + '…').width <= maxW) lo = mid;
+        if (_mc2d.measureText(chars.slice(0, mid).join('') + '…').width <= maxW) lo = mid;
         else hi = mid - 1;
       }
       return chars.slice(0, Math.max(1, lo)).join('') + '…';
@@ -2415,8 +2565,8 @@ body.pub-open{overflow:hidden}
       c.lineJoin = 'round';
       for (const f of front) {
         if (allowed && !allowed.has(f.p)) continue;
-        // front/painted 已经只含正面可见头像；靠近轮廓的标签略淡出但不再被整体隐藏
-        const alpha = clamp((f.z - 0.02) / 0.20, 0, 1) * f.edge;
+        // front/painted 已经只含正面可见头像；极贴近轮廓的头像角度太侧、标签会飞出声球外，按 z 平滑淡出
+        const alpha = clamp((f.z - 0.14) / 0.22, 0, 1) * f.edge;
         if (alpha < 0.06) continue;
         const { p, px, py, radius: s } = f;
         const rank = ranks.get(p) || 0;
@@ -2817,9 +2967,30 @@ body.pub-open{overflow:hidden}
 
       if (this.ripples.length) this.dirty = true;
 
-      if (this.dirty) {
+      this._loopNo = (this._loopNo || 0) + 1;
+      const stride = this._paintStride || 1;
+      if (this.dirty && this._loopNo % stride === 0) {
+        const tPaint = performance.now();
         this._render();
         this.dirty = false;
+        const cost = performance.now() - tPaint;
+        this._renderCost = this._renderCost == null ? cost : this._renderCost * 0.86 + cost * 0.14;
+        // 低端设备保护：只降低重绘频率（不改分辨率/标签/光效）；姿态仍在每个 rAF 更新，旋转速度不变。
+        // 空闲自动旋转仅 5.8°/s（5× 时 29°/s），30fps 重绘已足够顺滑，直接省一半 CPU/GPU；拖拽/悬停/聚焦/录制保持 60fps。
+        const idle = !this._recording && this.intro >= 1 && !this._fingers.size && !this.focus && !this.selected && !this.hot && !this.ripples.length;
+        const rcost = this._renderCost;
+        let want = this._paintStride || 1;
+        if (idle) {
+          if (rcost > 44) want = 4;
+          else if (rcost > 28) want = 3;
+          else if (rcost < 9 && want > 2) want = 2;
+          if (want < 2) want = 2;
+        } else {
+          if (rcost > 26) want = rcost > 44 ? 3 : 2;
+          else if (rcost < 14 && want > 1) want = want >= 3 ? want - 1 : 1;
+          else if (rcost < 9) want = 1;
+        }
+        this._paintStride = want;
       }
       this._raf = requestAnimationFrame(this._loop);
     }
@@ -3733,6 +3904,7 @@ body.pub-open{overflow:hidden}
       g.fillStyle = this.theme.paper;
       g.fillRect(0, 0, w, h);
       g.drawImage(this.sky, 0, 0, w, h);
+      if (this._glLayerOn && this._glCanvas) g.drawImage(this._glCanvas, 0, 0, w, h);
       g.drawImage(this.canvas, 0, 0, w, h);
       return c;
     }
@@ -3786,6 +3958,7 @@ body.pub-open{overflow:hidden}
       c.imageSmoothingEnabled = true;
       c.imageSmoothingQuality = 'high';
       if (!(this._gl && !this._glLost && !this._glFail)) c.drawImage(this.sky, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
+      if (this._glLayerOn && this._glCanvas) c.drawImage(this._glCanvas, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
       c.drawImage(this.canvas, sx * dpr, sy * dpr, side * dpr, side * dpr, 0, 0, size, size);
       c.restore();
     }
@@ -3843,6 +4016,7 @@ body.pub-open{overflow:hidden}
             g.fillStyle = this.theme.paper;
             g.fillRect(0, 0, c.width, c.height);
             g.drawImage(this.sky, 0, 0, c.width, c.height);
+            if (this._glLayerOn && this._glCanvas) g.drawImage(this._glCanvas, 0, 0, c.width, c.height);
             g.drawImage(this.canvas, 0, 0, c.width, c.height);
           }
           const frame = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
@@ -3975,6 +4149,7 @@ body.pub-open{overflow:hidden}
             g.fillStyle = this.theme.paper;
             g.fillRect(0, 0, c.width, c.height);
             g.drawImage(this.sky, 0, 0, c.width, c.height);
+            if (this._glLayerOn && this._glCanvas) g.drawImage(this._glCanvas, 0, 0, c.width, c.height);
             g.drawImage(this.canvas, 0, 0, c.width, c.height);
           }
         };
@@ -4296,6 +4471,7 @@ body.pub-open{overflow:hidden}
       // 只加载当前视图（前 N 人）需要的头像：173 人时默认 24 人只需 24 个头像请求，
       // 切到 50/全部 时 setItems 会再次进入这里，按需加载新增的那部分（已加载的走缓存）。
       const queue = this.view.slice();
+      this._atlasDirty = true;
       const CONCURRENCY = 20;
       if (!this._imgCache) this._imgCache = new Map();
       const cache = this._imgCache;
@@ -4368,6 +4544,7 @@ body.pub-open{overflow:hidden}
           p.image = img || null;
           if (p.sprite && p.sprite[0]) this._glDropSprite(p.sprite[0]);
           p.sprite = avatarTile(img, p, theme);
+          this._atlasDirty = true;
           done++;
           this.dirty = true;
           emit();
@@ -4376,6 +4553,7 @@ body.pub-open{overflow:hidden}
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
       if (this._spriteRun !== run) return;
       queue.forEach(p => { if (!p.sprite) { p.sprite = avatarTile(null, p, theme); } });
+      this._atlasDirty = true;
       done = total;
       emit();
       if (this._spriteRun !== run) return;

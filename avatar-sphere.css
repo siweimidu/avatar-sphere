@@ -84,6 +84,15 @@
   display: block;
 }
 .as-sky { z-index: 0; }
+.as-gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  pointer-events: none;
+  z-index: 0;
+}
 .as-globe {
   z-index: 1;
   cursor: grab;
@@ -92,6 +101,8 @@
   transition: opacity 520ms var(--as-ease);
 }
 .as-root.is-ready .as-globe { opacity: 1; }
+.as-gl { opacity: 0; transition: opacity 520ms var(--as-ease); }
+.as-root.is-ready .as-gl { opacity: 1; }
 .as-globe:focus { outline: none; }
 .as-globe:focus-visible {
   outline: 2px solid var(--as-accent);
