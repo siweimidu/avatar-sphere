@@ -1307,20 +1307,20 @@
       if (!o.showLabels && !o.showCounts && !o.showRank) return;
       const theme = this.theme;
       const ranks = this._rankMap();
-      // 屏幕头像超过 48 个时只给前 12 名画名字/分数/徽章，避免几十个标签叠成一团
-      let allowed = null;
-      if (this.view.length > 48) {
-        allowed = new Set(this.view.slice().sort((a, b) => b.value - a.value).slice(0, 12));
-      }
+      // 标注范围完全由显式选项决定，不再隐式截断：
+      //   labelLimit = 0 → 全部正面可见头像（严格遵循名字/分数/名次开关）
+      //   labelLimit > 0 → 只标分数最高的前 N 名（由页面「标注」下拉显式选择）
+      const lim = Math.max(0, Math.floor(Number(this.opts.labelLimit) || 0));
+      const allowed = lim > 0 ? new Set(this.view.slice().sort((a, b) => b.value - a.value).slice(0, lim)) : null;
       c.save();
       c.textAlign = 'center';
       c.textBaseline = 'top';
       c.lineJoin = 'round';
       for (const f of front) {
-        if (f.z < 0.5) continue;
-        const alpha = clamp((f.z - 0.45) / 0.32, 0, 1) * f.edge;
-        if (alpha < 0.06) continue;
         if (allowed && !allowed.has(f.p)) continue;
+        // front/painted 已经只含正面可见头像；靠近轮廓的标签略淡出但不再被整体隐藏
+        const alpha = clamp((f.z - 0.02) / 0.20, 0, 1) * f.edge;
+        if (alpha < 0.06) continue;
         const { p, px, py, radius: s } = f;
         const rank = ranks.get(p) || 0;
         if (o.showRank && rank >= 1 && rank <= 3) {
@@ -1332,8 +1332,9 @@
         }
         let y = py + s + Math.max(4, s * 0.14);
         if (o.showLabels) {
-          const fs = 13;
-          const label = this._shortName(p.name || p.handle || '', 10);
+          // 字号/名字宽度随头像半径缩放：24 人球体约 13px；全部 190+ 人时约 8px 且截断到头像宽度，减少互相压叠
+          const fs = clamp(s * 0.34, 7.5, 13);
+          const label = this._fitName(p.name || p.handle || '', Math.max(26, s * 2.15), fs);
           c.globalAlpha = alpha;
           c.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
           c.strokeStyle = theme.paper;
@@ -1344,7 +1345,7 @@
           y += fs + 2;
         }
         if (o.showCounts) {
-          const fs2 = 12;
+          const fs2 = clamp(s * 0.30, 7, 12);
           const txt = this._fmtScore(p.value) + ' 分';
           c.globalAlpha = alpha * 0.95;
           c.font = '600 ' + fs2.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
