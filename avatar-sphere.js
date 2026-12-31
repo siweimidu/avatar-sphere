@@ -747,45 +747,8 @@
     _layout(items) {
       const n = items.length;
       const pts = fibonacci(n);
-      let out = items.slice();
-      if (this.opts.emphasis && n > 3) {
-        const sorted = items.slice().sort((a, b) => b.value - a.value);
-        const q = this._initial(n);
-        const rotated = pts.map((p, i) => ({ i, v: qRot(p, q) }));
-        // 正面半球（z > 0.5）的格位，按 z 从高到低
-        const front = rotated.filter(s => s.v[2] > 0.5).sort((a, b) => b.v[2] - a.v[2]);
-        const take = Math.min(sorted.length, Math.max(1, front.length));
-        // 前 K 名用"最远点采样"分散到互不相邻的格位，避免大头像挤成一团
-        const K = Math.min(12, take);
-        const picked = [];
-        const used = new Set();
-        if (front.length) { picked.push(front[0]); used.add(front[0].i); }
-        while (picked.length < K) {
-          let best = null, bestD = -1;
-          for (const c of front) {
-            if (used.has(c.i)) continue;
-            let minD = Infinity;
-            for (const s of picked) {
-              const d = c.v[0] * s.v[0] + c.v[1] * s.v[1] + c.v[2] * s.v[2];
-              if (d < minD) minD = d;
-            }
-            if (minD > bestD) { bestD = minD; best = c; }
-          }
-          if (!best) break;
-          picked.push(best); used.add(best.i);
-        }
-        // 其余正面名额按 z 补齐
-        for (const c of front) {
-          if (picked.length >= take) break;
-          if (!used.has(c.i)) { picked.push(c); used.add(c.i); }
-        }
-        out = new Array(n);
-        for (let k = 0; k < picked.length; k++) out[picked[k].i] = sorted[k];
-        const rest = [];
-        for (let i = 0; i < n; i++) if (!used.has(i)) rest.push(i);
-        for (let k = 0; k < rest.length; k++) out[rest[k]] = sorted[picked.length + k];
-      }
-      return out.map((p, i) => Object.assign(p, { xyz: pts[i], slot: i }));
+      // 全部按斐波那契球面均匀布点：不再把前 K 名特调到正面中心（那会让 100+ 人时中心挤成一团、四周空荡）。
+      return items.map((p, i) => Object.assign(p, { xyz: pts[i], slot: i }));
     }
 
     _initial(n) {
@@ -1344,6 +1307,11 @@
       if (!o.showLabels && !o.showCounts && !o.showRank) return;
       const theme = this.theme;
       const ranks = this._rankMap();
+      // 屏幕头像超过 48 个时只给前 12 名画名字/分数/徽章，避免几十个标签叠成一团
+      let allowed = null;
+      if (this.view.length > 48) {
+        allowed = new Set(this.view.slice().sort((a, b) => b.value - a.value).slice(0, 12));
+      }
       c.save();
       c.textAlign = 'center';
       c.textBaseline = 'top';
@@ -1352,6 +1320,7 @@
         if (f.z < 0.5) continue;
         const alpha = clamp((f.z - 0.45) / 0.32, 0, 1) * f.edge;
         if (alpha < 0.06) continue;
+        if (allowed && !allowed.has(f.p)) continue;
         const { p, px, py, radius: s } = f;
         const rank = ranks.get(p) || 0;
         if (o.showRank && rank >= 1 && rank <= 3) {
@@ -2244,12 +2213,13 @@
       c.fillStyle = subCol; c.font = '500 13px ' + F;
       c.fillText('按 xcircle 互动分排序 · 回复3 / 引用2 / 提及1.5 / 转发1 · ' + items.length + ' 人', m, m + 51);
       c.fillStyle = subCol; c.font = '500 12px ' + F;
-      c.fillText('分数 = (A + B) × (1 + min(A,B)/max(A,B)) · A 我发出的 / B 对方发来的 · 30 天半衰期 · 同人同方向同日 0.7 次方', m, m + 70);
+      c.fillText(this.opts.scopeInfo || '范围：全部已抓样本 · 30 天半衰期 · 同人同方向同日 0.7 次方', m, m + 69);
+      c.fillText('分数 = (A + B) × (1 + min(A,B)/max(A,B))' + (this.opts.mutualFirst ? ' · 单向互动再 ×0.5（双向优先）' : ' · xcircle 原口径') + ' · A 我发出 / B 对方来', m, m + 87);
       if (this.opts.owner && this.opts.owner.handle) {
         c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 14px ' + F;
         c.fillText('@' + this.opts.owner.handle, w - m, m + 28);
       }
-      const top = m + 92, bottom = h - Math.max(18, m * 0.5);
+      const top = m + 108, bottom = h - Math.max(18, m * 0.5);
       const n = items.length;
       this.painted = [];
       if (!n) {
@@ -2312,11 +2282,13 @@
             c.textAlign = 'right'; c.fillStyle = subCol;
             c.fillText(sub, textRight + 2, yc + 12);
             const sw = c.measureText(sub).width;
+            const gtxt = p.group === 'mutual' ? '双向 · ' : (p.group === 'sent' ? '我发出 · ' : '对方发来 · ');
             c.textAlign = 'left';
-            c.fillText(this._fitName('@' + p.handle, Math.max(24, textRight - tx - sw - 10), fsSub), tx, yc + 12);
+            c.fillText(this._fitName(gtxt + '@' + p.handle, Math.max(24, textRight - tx - sw - 10), fsSub), tx, yc + 12);
           } else {
             c.font = '500 ' + fsSub + 'px ' + F; c.fillStyle = subCol;
-            c.fillText(this._fitName('@' + p.handle, Math.max(24, textRight - tx), fsSub), tx, yc + 12);
+            const gtxt2 = p.group === 'mutual' ? '双向 · ' : (p.group === 'sent' ? '我发出 · ' : '对方发来 · ');
+            c.fillText(this._fitName(gtxt2 + '@' + p.handle, Math.max(24, textRight - tx), fsSub), tx, yc + 12);
           }
         }
         if (showCounts) {
@@ -3271,6 +3243,13 @@
       } else {
         this.ownerSprite = null;
       }
+
+      // 先给当前视图的每个位置铺占位剪影：真实头像还在下载时，球面上的分布已经是完整均匀的；真图到了再逐个替换
+      let placeholders = 0;
+      for (const p of queue) {
+        if (!p.sprite) { p.sprite = avatarTile(null, p, theme); placeholders++; }
+      }
+      if (placeholders) this.dirty = true;
 
       const total = Math.max(1, queue.length);
       let done = 0;
