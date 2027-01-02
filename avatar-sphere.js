@@ -18,7 +18,7 @@
   const _twCache = new Map();
   function _measureW(s, fs) {
     if (!_mc2d) _mc2d = document.createElement('canvas').getContext('2d');
-    _mc2d.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+    _mc2d.font = '600 ' + fs.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
     return _mc2d.measureText(s).width;
   }
   function hexToRgb01(str) {
@@ -1439,7 +1439,7 @@
       c.strokeStyle = '#fff7e2';
       c.stroke();
       c.fillStyle = '#3a2606';
-      c.font = '700 ' + (rad * 1.22).toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      c.font = '700 ' + (rad * 1.22).toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(String(rank), x, y + rad * 0.06);
@@ -1474,12 +1474,18 @@
           }
         }
         let y = py + s + Math.max(4, s * 0.14);
+        // 边界保护：底部放不下整块标签就移到头像上方；上下都放不下则跳过，避免文字被舞台裁切
+        const estFs = o.showLabels ? clamp(s * 0.34, 7.5, 13) : 0;
+        const estFs2 = o.showCounts ? clamp(s * 0.30, 7, 12) : 0;
+        const blockH = (estFs ? estFs + 2 : 0) + estFs2;
+        if (y + blockH > this.H - 4) y = py - s - Math.max(4, s * 0.14) - blockH;
+        if (y < 4) continue;
         if (o.showLabels) {
           // 字号/名字宽度随头像半径缩放：24 人球体约 13px；全部 190+ 人时约 8px 且截断到头像宽度，减少互相压叠
           const fs = clamp(s * 0.34, 7.5, 13);
           const label = this._fitName(p.name || p.handle || '', Math.max(26, s * 2.15), fs);
           c.globalAlpha = alpha;
-          c.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+          c.font = '600 ' + fs.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
           c.strokeStyle = theme.paper;
           c.lineWidth = Math.max(2.5, fs * 0.34);
           c.strokeText(label, px, y);
@@ -1491,7 +1497,7 @@
           const fs2 = clamp(s * 0.30, 7, 12);
           const txt = this._fmtScore(p.value) + ' 分';
           c.globalAlpha = alpha * 0.95;
-          c.font = '600 ' + fs2.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+          c.font = '600 ' + fs2.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
           c.strokeStyle = theme.paper;
           c.lineWidth = Math.max(2, fs2 * 0.34);
           c.strokeText(txt, px, y);
@@ -1593,7 +1599,7 @@
         c.shadowBlur = 0;
         c.shadowOffsetY = 0;
         c.fillStyle = '#fffaf2';
-        c.font = '600 ' + (pr * 1.02).toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        c.font = '600 ' + (pr * 1.02).toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillText('你', cx, by + pr * 0.06);
@@ -1679,7 +1685,7 @@
           c.textBaseline = 'middle';
           if (this.opts.showLabels) {
             const label = this._fitName(l.p.name || l.p.handle || '', maxW, fsName);
-            c.font = '600 ' + fsName.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+            c.font = '600 ' + fsName.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
             c.strokeStyle = theme.paper;
             c.lineWidth = Math.max(2.5, fsName * 0.36);
             c.strokeText(label, ax, ty + fsName / 2);
@@ -1689,7 +1695,7 @@
           }
           if (this.opts.showCounts) {
             const txt = this._fmtScore(l.p.value) + ' 分';
-            c.font = '600 ' + fsScore.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+            c.font = '600 ' + fsScore.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
             c.strokeStyle = theme.paper;
             c.lineWidth = Math.max(2, fsScore * 0.36);
             c.strokeText(txt, ax, ty + fsScore / 2);
@@ -2196,15 +2202,15 @@
         g.fillStyle = theme.ink;
         g.textAlign = 'left';
         g.textBaseline = 'top';
-        g.font = '600 ' + hs + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        g.font = '600 ' + hs + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
         g.fillText('@' + (owner.handle || '') + ' 的互动拼图', pad, top);
         g.fillStyle = theme.dark ? 'rgba(245,239,224,.6)' : 'rgba(43,36,23,.55)';
-        g.font = '500 ' + Math.max(11, Math.round(hs * 0.54)) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        g.font = '500 ' + Math.max(11, Math.round(hs * 0.54)) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
         g.fillText('按互动分从高到低', pad, top + hs + Math.max(3, hs * 0.14));
         g.textAlign = 'right';
         g.textBaseline = 'top';
         g.fillStyle = theme.accent;
-        g.font = '600 ' + Math.max(13, Math.round(hs * 0.72)) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        g.font = '600 ' + Math.max(13, Math.round(hs * 0.72)) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
         g.fillText(items.length + ' 人', w - pad, top + hs * 0.22);
         top += Math.round(hs * 2.2);
       }
@@ -2317,7 +2323,7 @@
           g.strokeStyle = '#fff7e2';
           g.stroke();
           g.fillStyle = '#3a2606';
-          g.font = '700 ' + (br * 1.2).toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+          g.font = '700 ' + (br * 1.2).toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
           g.textAlign = 'center';
           g.textBaseline = 'middle';
           g.fillText(String(rank), bx, by + br * 0.06);
@@ -2330,12 +2336,12 @@
           g.textBaseline = 'top';
           let ty = cy + rad + Math.max(3, cw * 0.06);
           g.fillStyle = theme.dark ? '#f5efe0' : '#2b2417';
-          g.font = '600 ' + fsName.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+          g.font = '600 ' + fsName.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
           g.fillText(this._fitName(p.name || p.handle || '', maxW, fsName), cx, ty);
           if (showCounts) {
             ty += fsName * 1.18;
             g.fillStyle = theme.accent;
-            g.font = '600 ' + fsScore.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+            g.font = '600 ' + fsScore.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
             g.fillText(this._fmtScore(p.value) + ' 分', cx, ty);
           }
           g.restore();
@@ -2368,15 +2374,16 @@
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
       const totalN = items.length;
       const shown = items.slice(0, 24);
       const m = Math.round(clamp(w * 0.04, 20, 44));
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       c.textAlign = 'left'; c.textBaseline = 'alphabetic';
       c.fillStyle = theme.ink;
-      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.font = '700 ' + Math.round(clamp(w * 0.033, 23, 36)) + 'px ' + FD;
       c.fillText('互动漏斗', m, m + 28);
       c.fillStyle = subCol; c.font = '500 13px ' + F;
       c.fillText('倒三角统计图 · 条宽按名次收窄 × 互动分占比 · 展示前 ' + shown.length + (totalN > shown.length ? ' / 共 ' + totalN + ' 人' : ' 人'), m, m + 51);
@@ -2481,15 +2488,16 @@
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
       const totalN = items.length;
       const shown = items.slice(0, 24);
       const m = Math.round(clamp(w * 0.04, 20, 44));
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       c.textAlign = 'left'; c.textBaseline = 'alphabetic';
       c.fillStyle = theme.ink;
-      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.font = '700 ' + Math.round(clamp(w * 0.033, 23, 36)) + 'px ' + FD;
       c.fillText('互动条形图', m, m + 28);
       c.fillStyle = subCol; c.font = '500 13px ' + F;
       c.fillText('横向堆叠柱状图 · 柱长 = 互动分（我发出 + 对方发来）· 展示前 ' + shown.length + (totalN > shown.length ? ' / 共 ' + totalN + ' 人' : ' 人'), m, m + 51);
@@ -2597,13 +2605,14 @@
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
       const m = Math.round(clamp(w * 0.04, 20, 44));
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       c.textAlign = 'left'; c.textBaseline = 'alphabetic';
       c.fillStyle = theme.ink;
-      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.font = '700 ' + Math.round(clamp(w * 0.033, 23, 36)) + 'px ' + FD;
       c.fillText('互动象限', m, m + 28);
       c.fillStyle = subCol; c.font = '500 13px ' + F;
       c.fillText('横轴 = 我发出的分 A · 纵轴 = 对方发来的分 B · 气泡越大互动分越高 · ' + items.length + ' 人', m, m + 51);
@@ -2761,15 +2770,16 @@
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
       const totalN = items.length;
       const shown = items.slice(0, 36);
       const m = Math.round(clamp(w * 0.04, 20, 44));
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       c.textAlign = 'left'; c.textBaseline = 'alphabetic';
       c.fillStyle = theme.ink;
-      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.font = '700 ' + Math.round(clamp(w * 0.033, 23, 36)) + 'px ' + FD;
       c.fillText('互动树图', m, m + 28);
       c.fillStyle = subCol; c.font = '500 13px ' + F;
       c.fillText('面积 = 互动分占比 · 颜色 = 互动方向 · 展示前 ' + shown.length + (totalN > shown.length ? ' / 共 ' + totalN + ' 人' : ' 人'), m, m + 51);
@@ -2846,13 +2856,14 @@
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
       const m = Math.round(clamp(w * 0.04, 20, 44));
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       c.textAlign = 'left'; c.textBaseline = 'alphabetic';
       c.fillStyle = theme.ink;
-      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.font = '700 ' + Math.round(clamp(w * 0.033, 23, 36)) + 'px ' + FD;
       c.fillText('互动榜单', m, m + 28);
       c.fillStyle = subCol; c.font = '500 13px ' + F;
       c.fillText('按 xcircle 互动分排序 · 回复3 / 引用2 / 提及1.5 / 转发1 · ' + items.length + ' 人', m, m + 51);
@@ -2949,9 +2960,10 @@
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       const m = Math.round(clamp(w * 0.04, 20, 44));
       // 左侧信息栏
       const sideW = Math.min(236, Math.max(158, w * 0.21));
@@ -3065,9 +3077,10 @@
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       const m = Math.round(clamp(w * 0.04, 20, 46));
       const owner = this.opts.owner || {};
       c.textAlign = 'left'; c.textBaseline = 'alphabetic';

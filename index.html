@@ -6,7 +6,7 @@
 <title>互动星球</title>
 <meta name="description" content="输入 X handle，按公开帖子里的回复与提及计算互动分，生成一颗会滚动的互动星球，或一张你居中的互动圆环。">
 <meta name="theme-color" content="#faf9f5">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23efe9dc' stroke='%23c9c0ac'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23c96442'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='9' fill='%23231b14'/%3E%3Cellipse cx='16' cy='16.5' rx='11' ry='4.4' transform='rotate(-26 16 16.5)' fill='none' stroke='%23f2b68c' stroke-width='1.4'/%3E%3Ccircle cx='16' cy='16.5' r='5.6' fill='%23d8673f'/%3E%3C/svg%3E">
 <style id="as-fonts">
 @font-face {
   font-family: 'Lora';
@@ -1176,13 +1176,295 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
   *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
 }
 
+
+/* ═══════════════════ 3.0 设计系统：字体统一 / 品牌 / 指标条 / 工具条 / 动效 ═══════════════════ */
+:root{
+  --font-ui:"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  --font-display:"Newsreader","Noto Serif SC","Source Han Serif SC","STZhongsong","华文中宋","Songti SC",Georgia,serif;
+  --font-num:"Newsreader","Noto Serif SC",Georgia,"Times New Roman",serif;
+  --font-mono:"Poppins","Noto Sans SC","SFMono-Regular",Consolas,monospace;
+  --serif:var(--font-display); --sans:var(--font-ui); --mono:var(--font-mono);
+  --ease-out:cubic-bezier(.16,1,.3,1);
+}
+body[data-palette="light"]{--muted:#5d584c;--faint:#726d5f}
+body[data-palette="dark"]{--muted:#bbb6a7;--faint:#aaa596}
+body[data-palette="forest"]{--muted:#aec5b5;--faint:#9fb7a7}
+body[data-palette="sun"]{--muted:#77582f;--faint:#8b673d}
+body[data-palette="ocean"]{--muted:#456673;--faint:#557480}
+body[data-palette="rose"]{--muted:#775145;--faint:#866156}
+body{
+  font-family:var(--font-ui); font-size:15px; line-height:1.55; color:var(--ink);
+  -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; text-rendering:optimizeLegibility;
+}
+button,input,select,textarea{font-family:var(--font-ui)}
+::selection{background:rgba(201,100,66,.20)}
+
+/* 品牌 */
+.lookup{gap:16px 24px;padding:2px 2px 0;align-items:center}
+.brand-wrap{gap:7px}
+.brand{align-items:center;gap:12px;font-family:var(--font-ui);font-weight:700;font-size:inherit;line-height:1;letter-spacing:0;display:flex;color:var(--ink);white-space:nowrap}
+.brand-mark{width:44px;height:44px;border-radius:14px;background:none;box-shadow:0 12px 26px -12px rgba(var(--shadow-col),.62),0 2px 6px rgba(var(--shadow-col),.16);flex:none;position:relative;overflow:visible}
+.brand-mark svg{display:block;width:44px;height:44px;overflow:visible}
+.brand-mark .logo-sat{transform-origin:24px 25px;animation:logoOrbit 16s linear infinite}
+.brand-text{display:flex;align-items:baseline;gap:9px}
+.brand-text b{font-family:var(--font-display);font-weight:700;font-size:32px;letter-spacing:.03em;line-height:1;color:var(--ink)}
+.brand-text em{font-style:normal;font-family:var(--font-ui);font-size:10px;font-weight:600;letter-spacing:.24em;color:var(--accent);padding:4px 8px 3px 10px;border:1px solid rgba(201,100,66,.3);border-radius:999px;line-height:1;background:rgba(201,100,66,.07);transform:translateY(-2px)}
+.brand-sub{margin:0;font-family:var(--font-ui);font-size:12.5px;letter-spacing:.035em;color:var(--muted);line-height:1.5;padding-left:56px}
+.field{height:52px;padding:5px 5px 5px 18px;border-radius:999px}
+.field input{font-family:var(--font-ui);font-size:15px;letter-spacing:.005em}
+.field .at{font-family:var(--font-display);font-size:21px;color:var(--muted)}
+.go{height:42px;padding:0 24px;border-radius:999px;font-family:var(--font-ui);font-size:14px;font-weight:600;letter-spacing:.04em}
+
+/* 资料条 & 一体化指标条 */
+.who{padding:20px 24px 19px;gap:16px;align-items:center}
+.avatar{width:58px;height:58px;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line2),0 0 0 4px rgba(201,100,66,.10),0 18px 32px -20px rgba(var(--shadow-col),.65)}
+.who-id{gap:3px}
+.who-id .eyebrow{font-family:var(--font-ui);font-size:10px;font-weight:600;letter-spacing:.18em;color:var(--accent);opacity:.95;margin-bottom:1px}
+.who-id b{font-family:var(--font-display);font-weight:700;font-size:25px;letter-spacing:.015em;color:var(--ink);max-width:33vw;line-height:1.2}
+.who-id #phandle{font-family:var(--font-ui);font-size:13px;letter-spacing:.03em;color:var(--muted)}
+.nums{margin-left:auto;display:grid;grid-template-columns:repeat(4,minmax(0,auto));gap:0;border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.12));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 20px 44px -36px rgba(var(--shadow-col),.55);overflow:hidden;padding:0}
+body[data-palette="dark"] .nums,body[data-palette="forest"] .nums{background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015))}
+.num{position:relative;min-width:122px;padding:13px 20px 12px;border:0;border-radius:0;background:transparent;box-shadow:none;display:flex;flex-direction:column;align-items:flex-start;gap:2px;overflow:hidden;transition:background .25s ease}
+.num + .num::before{content:'';position:absolute;left:0;top:15px;bottom:15px;width:1px;background:var(--line)}
+.num::after{content:'';position:absolute;left:20px;top:0;width:20px;height:2px;border-radius:0 0 3px 3px;background:#C96442;opacity:.9}
+.num-1::after{background:#7D8F62}.num-2::after{background:#4F86A3}.num-3::after{background:#C89658}
+.num:hover{background:rgba(var(--shadow-col),.035)}
+.num-k{font-family:var(--font-ui);font-size:11.5px;font-weight:600;letter-spacing:.07em;color:var(--muted);line-height:1.3}
+.num-v{font-family:var(--font-num);font-weight:600;font-size:30px;line-height:1.05;letter-spacing:-.015em;color:var(--ink);font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1,"tnum" 1}
+.num-sub{font-family:var(--font-ui);font-size:11px;color:var(--faint);letter-spacing:.015em;line-height:1.35}
+
+/* 工具条 */
+.toolstrip{padding:12px 22px;gap:10px 14px;background:linear-gradient(180deg,rgba(var(--shadow-col),.018),rgba(var(--shadow-col),0));border-bottom:1px solid var(--line)}
+.tool-main{gap:8px}
+.tool-ic{width:32px;height:32px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;color:var(--accent);background:rgba(201,100,66,.09);border:1px solid rgba(201,100,66,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);flex:none}
+.tool-ic svg{width:16px;height:16px}
+.tool-title{font-family:var(--font-ui);font-size:13px;font-weight:600;letter-spacing:.015em;color:var(--ink);white-space:nowrap;margin-right:2px}
+.rin{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-ui);font-size:12.5px;color:var(--muted);white-space:nowrap}
+.rin-k{font-weight:500}
+.rin-sep{color:var(--faint);font-family:var(--font-num);font-size:17px;line-height:1;transform:translateY(-1px);margin:0 1px}
+.rin input{width:44px;height:32px;border-radius:10px;border:1px solid var(--line2);background:var(--surface);text-align:center;font-family:var(--font-num);font-size:16px;font-weight:600;color:var(--ink);outline:none;box-shadow:inset 0 1px 2px rgba(var(--shadow-col),.045);transition:border-color .18s,box-shadow .2s,background .2s}
+.rin input:hover{border-color:var(--faint)}
+.rin input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(201,100,66,.13);background:var(--chip)}
+.lblsel{height:32px;border-radius:10px;border:1px solid var(--line2);background-color:var(--surface);padding:0 28px 0 11px;font-family:var(--font-ui);font-size:12.5px;font-weight:500;color:var(--ink2);cursor:pointer;outline:none;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23807a6c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:10px;transition:border-color .18s,box-shadow .2s}
+.lblsel:hover{border-color:var(--faint)}
+.lblsel:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(201,100,66,.13)}
+.btn{height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line2);background:var(--surface);color:var(--ink2);font-family:var(--font-ui);font-size:12.5px;font-weight:500;letter-spacing:.01em;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.35);transition:transform .22s var(--ease-out),box-shadow .24s var(--ease-out),border-color .18s,background .18s,color .18s}
+.btn:hover{transform:translateY(-1px);border-color:var(--faint);background:var(--surface);color:var(--ink);box-shadow:0 10px 20px -16px rgba(var(--shadow-col),.65),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn:active{transform:translateY(0) scale(.975);transition-duration:.07s}
+.btn svg.i{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.86}
+.btn.primary{background:linear-gradient(135deg,#D66E46,#B64B2B);border-color:rgba(120,45,22,.32);color:#fff;box-shadow:0 10px 22px -12px rgba(182,75,43,.75),inset 0 1px 0 rgba(255,255,255,.22)}
+.btn.primary:hover{background:linear-gradient(135deg,#E17B53,#C15634);border-color:rgba(120,45,22,.32);color:#fff;box-shadow:0 14px 28px -12px rgba(182,75,43,.8),inset 0 1px 0 rgba(255,255,255,.25)}
+.btn.primary.is-ok{background:linear-gradient(135deg,#3F8059,#2E6744);border-color:#2E6744;color:#fff;animation:copyPop .36s var(--ease-out)}
+.tool-hint{font-family:var(--font-ui);font-size:12px;color:var(--muted);letter-spacing:.01em;white-space:nowrap}
+.tool-side{gap:7px}
+
+/* 主舞台/卡片 */
+.card{border-radius:30px;transition:box-shadow .4s var(--ease-out),border-color .3s}
+.stage{transition:opacity .25s ease,transform .35s var(--ease-out)}
+.stage.view-enter #ball{animation:viewIn .42s var(--ease-out) both}
+.stage.is-ranking,.stage.is-funnel,.stage.is-bars{height:min(64vh,580px);min-height:380px}
+
+/* 洞察区 */
+.insights{gap:16px}
+.insight{padding:19px 21px 18px;border-radius:22px;background:linear-gradient(180deg,var(--surface),var(--card-a));border-color:var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 26px 54px -46px rgba(var(--shadow-col),.6);transition:transform .35s var(--ease-out),box-shadow .35s var(--ease-out),border-color .25s}
+.insight:hover{transform:translateY(-2px);border-color:var(--line2);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 34px 64px -44px rgba(var(--shadow-col),.62)}
+.insight.hotposts{background:linear-gradient(160deg,var(--surface),var(--card-b) 62%,var(--card-c))}
+.ins-head{margin-bottom:13px;align-items:flex-start;gap:8px 14px}
+.ins-head h3{margin:3px 0 0;font-family:var(--font-display);font-weight:700;font-size:21px;letter-spacing:.015em;color:var(--ink);line-height:1.25}
+.eyebrow{font-family:var(--font-ui);font-size:10px;font-weight:600;letter-spacing:.19em;color:var(--accent);opacity:.92;line-height:1.3}
+.ins-sub{font-family:var(--font-ui);font-size:12px;color:var(--muted);line-height:1.5;text-align:right;max-width:62%}
+.hot-list{gap:9px}
+.hot-item{gap:11px;padding:12px 13px;border-radius:14px;border-color:var(--line);background:var(--chip);animation:riseIn .5s var(--ease-out) both;animation-delay:calc(var(--i,0) * 42ms);transition:transform .28s var(--ease-out),border-color .2s,box-shadow .28s var(--ease-out),background .2s}
+.hot-item:hover{transform:translateY(-2px);border-color:rgba(201,100,66,.42);box-shadow:0 16px 32px -24px rgba(var(--shadow-col),.7);background:var(--surface)}
+.hot-rank{width:28px;height:28px;border-radius:10px;font-family:var(--font-num);font-size:15px;font-weight:600;background:transparent;border:1px solid var(--line);color:var(--faint);box-shadow:none}
+.hot-rank.is-top{background:linear-gradient(135deg,#D66E46,#B64B2B);border-color:transparent;color:#fff;box-shadow:0 8px 16px -9px rgba(182,75,43,.85)}
+.hot-text{font-family:var(--font-ui);font-size:14px;line-height:1.58;font-weight:500;letter-spacing:.005em;color:var(--ink)}
+.hot-text:hover{color:var(--accent)}
+.hot-meta{gap:5px 7px;margin-top:8px;font-size:11.5px;color:var(--muted)}
+.hot-stat{display:inline-flex;align-items:baseline;gap:3px;padding:2px 8px;border-radius:999px;background:rgba(var(--shadow-col),.045);font-size:11.5px;white-space:nowrap}
+.hot-stat b{font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--ink)}
+.hot-stat.is-reply{background:rgba(201,100,66,.11);color:#B54A2A}
+body[data-palette="dark"] .hot-stat.is-reply,body[data-palette="forest"] .hot-stat.is-reply{color:#F0A47E}
+.hot-stat.is-reply b{color:inherit}
+.hs-k{opacity:.68;font-size:10.5px;letter-spacing:.03em}
+.hot-date{font-family:var(--font-mono);font-size:11px;color:var(--faint);letter-spacing:.02em;margin-left:2px}
+.hot-actions{gap:6px}
+.hot-go{display:inline-flex;align-items:center;gap:4px;font-family:var(--font-ui);font-size:12px;font-weight:600;color:var(--accent);padding:3px 0;text-decoration:none;white-space:nowrap}
+.hot-go svg{width:12px;height:12px;transition:transform .24s var(--ease-out)}
+.hot-go:hover{text-decoration:none;color:var(--accent)}
+.hot-go:hover svg{transform:translate(2px,-2px)}
+.hot-copy{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 9px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:var(--muted);font-family:var(--font-ui);font-size:11.5px;cursor:pointer;white-space:nowrap;transition:all .18s}
+.hot-copy svg{width:12px;height:12px}
+.hot-copy:hover{border-color:var(--accent);color:var(--accent);background:rgba(201,100,66,.06)}
+.hot-empty{padding:20px 16px;border:1px dashed var(--line2);border-radius:14px;font-size:12.5px;color:var(--muted);line-height:1.7;text-align:center}
+.hot-missing{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:11px 15px;border:1px dashed var(--line2);border-radius:14px;background:rgba(var(--shadow-col),.018);font-family:var(--font-ui);font-size:12.5px;color:var(--muted);line-height:1.55}
+.hot-missing[hidden]{display:none}
+.hot-missing svg{width:17px;height:17px;flex:none;color:var(--accent);opacity:.9}
+.hot-missing .hm-txt{flex:1;min-width:0}
+.hm-btn{flex:none;height:29px;padding:0 12px;border-radius:9px;border:1px solid rgba(201,100,66,.35);background:rgba(201,100,66,.07);color:var(--accent);font-family:var(--font-ui);font-size:12px;font-weight:600;cursor:pointer;transition:all .2s var(--ease-out)}
+.hm-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent);transform:translateY(-1px)}
+.insights{align-items:stretch}
+.ins-col{height:100%}
+.insight.rhythm{display:flex;flex-direction:column;flex:1;min-height:0}
+.insight.rhythm .rhythm-bars{flex:1;height:auto;min-height:108px;align-items:flex-end}
+.insight.rhythm .rb{height:100%}
+.insight.rhythm .rb-fill{max-width:24px}
+.insights.no-hot{grid-template-columns:repeat(2,minmax(0,1fr))}
+.insights.no-hot .ins-col{height:auto}
+.insights.no-hot .ins-col{display:contents}
+.insights.no-hot .hotposts{display:none}
+
+/* 构成 */
+.comp-top{gap:14px;margin-bottom:12px}
+.comp-rate b{font-family:var(--font-num);font-weight:600;font-size:38px;letter-spacing:-.02em;line-height:1}
+.comp-rate b small{font-family:var(--font-ui);font-size:14px;font-weight:600;color:var(--accent)}
+.comp-rate span{font-family:var(--font-ui);font-size:11.5px;color:var(--muted);letter-spacing:.04em}
+.comp-note{font-family:var(--font-ui);font-size:12.5px;line-height:1.62;color:var(--muted)}
+.comp-bar{height:12px;border-radius:6px;gap:3px;margin-bottom:12px}
+.comp-bar i{border-radius:6px}
+.comp-rows{gap:7px}
+.comp-row{font-family:var(--font-ui);font-size:12px;gap:7px;color:var(--muted)}
+.comp-name{font-size:12.5px;font-weight:600;min-width:64px}
+.comp-count b{font-family:var(--font-mono);font-size:12.5px;font-weight:600}
+.comp-avg{font-family:var(--font-ui);font-size:11.5px;color:var(--muted)}
+
+/* 节律 */
+.rhythm-bars{height:108px;gap:4px;padding-top:6px}
+.rb-fill{max-width:22px;border-radius:5px 5px 2px 2px;transform-origin:bottom;animation:barGrow .62s var(--ease-out) both;animation-delay:calc(var(--i,0) * 22ms)}
+.rb-lbl{font-family:var(--font-mono);font-size:10px;color:var(--muted);height:13px;transform:none}
+.rhythm-empty{font-family:var(--font-ui);font-size:12.5px;color:var(--muted)}
+
+/* 名单 */
+.roster{padding:20px 22px 14px;border-radius:24px;background:linear-gradient(180deg,var(--surface),var(--card-a));border-color:var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 30px 60px -50px rgba(var(--shadow-col),.58)}
+.roster-head{gap:8px 14px;margin-bottom:8px;align-items:center}
+.roster-head h3{font-family:var(--font-display);font-weight:700;font-size:23px;letter-spacing:.015em;color:var(--ink)}
+.roster-head span#rosterHint{font-family:var(--font-ui);font-size:12.5px;color:var(--muted);line-height:1.5}
+.roster-tools{gap:10px}
+.search-wrap{position:relative;display:flex;align-items:center}
+.search-wrap svg{position:absolute;left:11px;width:14px;height:14px;color:var(--faint);pointer-events:none;z-index:1}
+.roster-search{height:34px;width:205px;padding:0 12px 0 32px;border-radius:10px;border:1px solid var(--line2);background:var(--surface);font-family:var(--font-ui);font-size:12.5px;color:var(--ink);transition:border-color .2s,box-shadow .2s,width .28s var(--ease-out),background .2s}
+.roster-search::placeholder{color:var(--faint)}
+.roster-search:focus{width:232px;border-color:var(--accent);background:var(--chip);box-shadow:0 0 0 3px rgba(201,100,66,.12);outline:none}
+.roster-head .meta{font-family:var(--font-mono);font-size:11.5px;color:var(--faint);letter-spacing:.005em;line-height:1.5;max-width:330px;text-align:right}
+.roster-grid{gap:4px 14px;margin-top:10px}
+.row{padding:9px 10px;border-radius:12px;gap:10px;transition:background .18s linear,border-color .18s,opacity .2s}
+.row:hover{background:rgba(var(--shadow-col),.045);border-color:var(--line)}
+.row input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+.row .rk{font-family:var(--font-num);font-size:14px;color:var(--faint);width:24px}
+.row .av{width:38px;height:38px;border:1px solid var(--line2);box-shadow:0 6px 12px -10px rgba(var(--shadow-col),.65)}
+.row .who2{gap:1px;line-height:1.3}
+.row .who2 b{font-family:var(--font-ui);font-weight:600;font-size:14px;letter-spacing:.005em;color:var(--ink)}
+.row .who2 small{font-family:var(--font-ui);font-size:12px;color:var(--muted)}
+.row .tag{font-family:var(--font-ui);font-size:11.5px;padding:1px 8px;border-radius:6px;border-color:var(--line);background:rgba(var(--shadow-col),.028);color:var(--muted)}
+.row .sc{font-family:var(--font-num);font-size:18px;font-weight:600;letter-spacing:-.01em;color:var(--ink);line-height:1.25}
+.row .sc small{font-family:var(--font-ui);font-size:12px;color:var(--muted);font-weight:400;letter-spacing:.01em;margin-top:1px}
+.roster-more{margin-top:12px}
+
+/* 状态 / 脚注 / 弹层标题统一 */
+.status{font-family:var(--font-ui);font-size:12.5px;line-height:1.55}
+.data-meta,.meta{font-family:var(--font-ui)}
+.pub-head h2{font-family:var(--font-display);font-weight:700;letter-spacing:.015em}
+.foot{font-family:var(--font-ui);font-size:12px;color:var(--muted);letter-spacing:.02em}
+.insights.is-fresh .insight{animation:insightIn .55s var(--ease-out) both}
+.insights.is-fresh .insight:nth-child(2){animation-delay:.06s}
+.insights.is-fresh .ins-col .insight:nth-child(1){animation-delay:.05s}
+.insights.is-fresh .ins-col .insight:nth-child(2){animation-delay:.1s}
+.roster.is-fresh{animation:rosterIn .55s var(--ease-out) both}
+
+/* 动效关键帧 */
+@keyframes logoOrbit{to{transform:rotate(360deg)}}
+@keyframes riseIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes insightIn{from{opacity:0;transform:translateY(16px) scale(.992)}to{opacity:1;transform:none}}
+@keyframes rosterIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes viewIn{from{opacity:.3;transform:scale(.992)}to{opacity:1;transform:none}}
+@keyframes barGrow{from{transform:scaleY(.04);opacity:0}to{transform:scaleY(1);opacity:1}}
+@keyframes copyPop{0%{transform:scale(1)}45%{transform:scale(1.045)}100%{transform:scale(1)}}
+@keyframes luckyPulse{0%,100%{box-shadow:0 0 0 0 rgba(201,100,66,.32)}50%{box-shadow:0 0 0 6px rgba(201,100,66,0)}}
+.lookup{animation:riseIn .65s var(--ease-out) both}
+.card{animation:riseIn .7s var(--ease-out) .07s both}
+.card .toolstrip{animation:riseIn .65s var(--ease-out) .13s both}
+.card .stage{animation:riseIn .7s var(--ease-out) .17s both}
+.insights{animation:riseIn .6s var(--ease-out) .2s both}
+.roster{animation:rosterIn .6s var(--ease-out) .24s both}
+.foot{animation:riseIn .6s var(--ease-out) .3s both}
+
+/* 响应式 v3 */
+@media (max-width:900px){
+  .insights.no-hot{grid-template-columns:1fr}
+}
+@media (max-width:760px){
+  body{padding:16px 12px 28px}
+  .lookup{gap:12px}
+  .brand-wrap{flex-basis:100%}
+  .brand-sub{padding-left:0;font-size:11.5px}
+  .brand-mark,.brand-mark svg{width:38px;height:38px}
+  .brand-text b{font-size:26px}
+  .brand-text em{font-size:9px;padding:3px 7px 2px 8px}
+  .who{padding:15px 15px 14px;gap:12px}
+  .avatar{width:48px;height:48px}
+  .who-id b{font-size:21px;max-width:64vw}
+  .nums{width:100%;margin-left:0;grid-template-columns:repeat(2,minmax(0,1fr));border-radius:16px}
+  .num{min-width:0;padding:11px 14px 10px;border-left:1px solid var(--line);border-top:1px solid var(--line)}
+  .num:nth-child(1),.num:nth-child(2){border-top:0}
+  .num:nth-child(odd){border-left:0}
+  .num + .num::before{display:none}
+  .num::after{left:14px}
+  .num-v{font-size:25px}
+  .toolstrip{padding:11px 13px;gap:9px}
+  .tool-title{font-size:12.5px}
+  .rin input{width:42px;height:31px;font-size:15px}
+  .lblsel{height:31px}
+  .tool-hint{flex-basis:100%;white-space:normal;font-size:11.5px}
+  .tool-side{margin-left:0}
+  .btn{height:32px}
+  .ins-sub{max-width:100%;text-align:left}
+  .hot-missing{flex-wrap:wrap;font-size:12px;padding:10px 12px}
+  .hm-btn{margin-left:27px}
+  .hot-text{font-size:13.5px}
+  .hot-meta{font-size:11px}
+  .comp-rate b{font-size:34px}
+  .roster{padding:14px 13px 11px;border-radius:20px}
+  .roster-head h3{font-size:21px}
+  .roster-tools{width:100%;margin-left:0}
+  .roster-head .meta{max-width:none;text-align:left}
+  .search-wrap{flex:1;min-width:150px}
+  .roster-search{width:100%;flex:1}
+  .roster-search:focus{width:100%}
+  .rb-lbl{font-size:9px}
+}
+@media (max-width:460px){
+  .ins-col{display:flex}
+  .hot-actions{flex-direction:column;align-items:flex-end}
+}
+@media (prefers-reduced-motion:reduce){
+  .lookup,.card,.card .toolstrip,.card .stage,.insights,.roster,.foot,.hot-item,.rb-fill,.brand-mark .logo-sat,.stage.view-enter #ball,.insights.is-fresh .insight,.roster.is-fresh{animation:none !important}
+}
+
 </style>
 </head>
 <body data-palette="light">
 <main class="app">
   <form class="lookup" id="lookup" autocomplete="off">
     <div class="brand-wrap">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>互动星球<i>orbit</i></div>
+      <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="lgTile" x1="6" y1="4" x2="42" y2="45" gradientUnits="userSpaceOnUse"><stop stop-color="#35281D"/><stop offset=".55" stop-color="#1C1611"/><stop offset="1" stop-color="#3F2B1D"/></linearGradient>
+            <linearGradient id="lgRing" x1="8" y1="31" x2="41" y2="13" gradientUnits="userSpaceOnUse"><stop stop-color="#E8875A"/><stop offset=".5" stop-color="#F6C9A0"/><stop offset="1" stop-color="#D25E36"/></linearGradient>
+            <radialGradient id="lgPlanet" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(23.5 21.5) rotate(52) scale(14)"><stop stop-color="#FFEAD6"/><stop offset=".36" stop-color="#F3A16F"/><stop offset=".72" stop-color="#D8623B"/><stop offset="1" stop-color="#9D3B1F"/></radialGradient>
+          </defs>
+          <rect x="1" y="1" width="46" height="46" rx="14" fill="url(#lgTile)"/>
+          <rect x="1.5" y="1.5" width="45" height="45" rx="13.5" stroke="rgba(255,255,255,.16)"/>
+          <ellipse cx="24" cy="25" rx="17" ry="6.8" transform="rotate(-26 24 25)" stroke="url(#lgRing)" stroke-width="1.6" opacity=".92"/>
+          <circle cx="24" cy="25" r="9" fill="url(#lgPlanet)"/>
+          <path d="M17.2 21c2.7-3.2 7.3-4.1 10.7-2.1" stroke="rgba(255,255,255,.5)" stroke-width="1.5" stroke-linecap="round"/>
+          <g class="logo-sat"><circle cx="38.4" cy="14.6" r="2.5" fill="#FFEAD6"/></g>
+          <circle cx="10.4" cy="36.2" r="1.05" fill="#E7B991" opacity=".75"/>
+        </svg>
+      </span>
+      <span class="brand-text"><b>互动星球</b><em>ORBIT</em></span>
+    </div>
       <p class="brand-sub">把公开互动变成一张看得见的社交地图 · 本地计算 · 支持导出</p>
     </div>
     <div class="field">
@@ -1205,21 +1487,36 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
 
     <div class="toolstrip" id="toolStrip" aria-label="榜单快捷工具">
       <div class="tool-main">
-        <span class="tool-ic" aria-hidden="true">☰</span>
-        <span class="tool-title">复制榜单 <b>handle</b></span>
-        <label class="rin">第 <input id="copyFrom" type="number" min="1" step="1" value="1" inputmode="numeric" aria-label="起始名次"> 到第 <input id="copyTo" type="number" min="1" step="1" value="10" inputmode="numeric" aria-label="结束名次"> 名</label>
+        <span class="tool-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.4"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/></svg>
+        </span>
+        <span class="tool-title">复制榜单 handle</span>
+        <div class="rin" role="group" aria-label="复制名次范围">
+          <span class="rin-k">第</span>
+          <input id="copyFrom" type="number" min="1" step="1" value="1" inputmode="numeric" aria-label="起始名次">
+          <span class="rin-sep">–</span>
+          <input id="copyTo" type="number" min="1" step="1" value="10" inputmode="numeric" aria-label="结束名次">
+          <span class="rin-k">名</span>
+        </div>
         <select id="copyFormat" class="lblsel" aria-label="复制格式">
           <option value="@">@handle（每行一个）</option>
           <option value="plain">handle（不带 @）</option>
           <option value="link">主页链接</option>
           <option value="md">Markdown 链接</option>
         </select>
-        <button class="btn primary" id="copyRange" type="button">复制 handle</button>
+        <button class="btn primary" id="copyRange" type="button" title="按格式复制指定名次区间的 handle">
+          <svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.4"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/></svg>
+          <span class="btn-label">复制 handle</span>
+        </button>
         <span class="tool-hint" id="copyHint">等待数据…</span>
       </div>
       <div class="tool-side">
-        <button class="btn" id="copyCsv" type="button" title="按当前榜单顺序导出 CSV（名次、昵称、handle、分数、发出、收到、方向）">导出 CSV</button>
-        <button class="btn" id="luckyBtn" type="button" title="从当前榜单随机抽一位互动好友">🎲 随机抽一位</button>
+        <button class="btn" id="copyCsv" type="button" title="按当前榜单顺序导出 CSV（名次、昵称、handle、分数、发出、收到、方向）">
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>导出 CSV
+        </button>
+        <button class="btn" id="luckyBtn" type="button" title="从当前榜单随机抽一位互动好友">
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>随机抽一位
+        </button>
       </div>
     </div>
 
@@ -1292,6 +1589,11 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
   </div>
 
   <section class="insights" id="insights" aria-label="互动洞察" hidden>
+    <div class="hot-missing" id="hotMissing" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M16.5 15.5l2 2 4-4"/></svg>
+      <span class="hm-txt">当前数据还没有「帖子回复数」——旧缓存或上游暂不可用时这样显示；重新抓取后，这里会出现回复最多的原帖与直达链接。</span>
+      <button class="hm-btn" id="hotRetry" type="button">重新抓取</button>
+    </div>
     <article class="insight hotposts">
       <header class="ins-head">
         <div><span class="eyebrow">HOT POSTS</span><h3>回复最多的帖子</h3></div>
@@ -1316,7 +1618,10 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
       <h3>互动名单</h3>
       <span id="rosterHint">按互动分从高到低排序；取消勾选某人，后面的人会自动补位</span>
       <div class="roster-tools">
-        <input id="rosterSearch" class="roster-search" type="search" placeholder="搜索昵称 / @handle" aria-label="搜索名单" autocomplete="off">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/></svg>
+          <input id="rosterSearch" class="roster-search" type="search" placeholder="搜索昵称 / @handle" aria-label="搜索名单" autocomplete="off">
+        </div>
         <span class="meta" id="dataMeta"></span>
       </div>
     </div>
@@ -1397,7 +1702,7 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
   const _twCache = new Map();
   function _measureW(s, fs) {
     if (!_mc2d) _mc2d = document.createElement('canvas').getContext('2d');
-    _mc2d.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+    _mc2d.font = '600 ' + fs.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
     return _mc2d.measureText(s).width;
   }
   function hexToRgb01(str) {
@@ -2818,7 +3123,7 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
       c.strokeStyle = '#fff7e2';
       c.stroke();
       c.fillStyle = '#3a2606';
-      c.font = '700 ' + (rad * 1.22).toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      c.font = '700 ' + (rad * 1.22).toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(String(rank), x, y + rad * 0.06);
@@ -2853,12 +3158,18 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
           }
         }
         let y = py + s + Math.max(4, s * 0.14);
+        // 边界保护：底部放不下整块标签就移到头像上方；上下都放不下则跳过，避免文字被舞台裁切
+        const estFs = o.showLabels ? clamp(s * 0.34, 7.5, 13) : 0;
+        const estFs2 = o.showCounts ? clamp(s * 0.30, 7, 12) : 0;
+        const blockH = (estFs ? estFs + 2 : 0) + estFs2;
+        if (y + blockH > this.H - 4) y = py - s - Math.max(4, s * 0.14) - blockH;
+        if (y < 4) continue;
         if (o.showLabels) {
           // 字号/名字宽度随头像半径缩放：24 人球体约 13px；全部 190+ 人时约 8px 且截断到头像宽度，减少互相压叠
           const fs = clamp(s * 0.34, 7.5, 13);
           const label = this._fitName(p.name || p.handle || '', Math.max(26, s * 2.15), fs);
           c.globalAlpha = alpha;
-          c.font = '600 ' + fs.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+          c.font = '600 ' + fs.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
           c.strokeStyle = theme.paper;
           c.lineWidth = Math.max(2.5, fs * 0.34);
           c.strokeText(label, px, y);
@@ -2870,7 +3181,7 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
           const fs2 = clamp(s * 0.30, 7, 12);
           const txt = this._fmtScore(p.value) + ' 分';
           c.globalAlpha = alpha * 0.95;
-          c.font = '600 ' + fs2.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+          c.font = '600 ' + fs2.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
           c.strokeStyle = theme.paper;
           c.lineWidth = Math.max(2, fs2 * 0.34);
           c.strokeText(txt, px, y);
@@ -2972,7 +3283,7 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
         c.shadowBlur = 0;
         c.shadowOffsetY = 0;
         c.fillStyle = '#fffaf2';
-        c.font = '600 ' + (pr * 1.02).toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        c.font = '600 ' + (pr * 1.02).toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillText('你', cx, by + pr * 0.06);
@@ -3058,7 +3369,7 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
           c.textBaseline = 'middle';
           if (this.opts.showLabels) {
             const label = this._fitName(l.p.name || l.p.handle || '', maxW, fsName);
-            c.font = '600 ' + fsName.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+            c.font = '600 ' + fsName.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
             c.strokeStyle = theme.paper;
             c.lineWidth = Math.max(2.5, fsName * 0.36);
             c.strokeText(label, ax, ty + fsName / 2);
@@ -3068,7 +3379,7 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
           }
           if (this.opts.showCounts) {
             const txt = this._fmtScore(l.p.value) + ' 分';
-            c.font = '600 ' + fsScore.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+            c.font = '600 ' + fsScore.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
             c.strokeStyle = theme.paper;
             c.lineWidth = Math.max(2, fsScore * 0.36);
             c.strokeText(txt, ax, ty + fsScore / 2);
@@ -3575,15 +3886,15 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
         g.fillStyle = theme.ink;
         g.textAlign = 'left';
         g.textBaseline = 'top';
-        g.font = '600 ' + hs + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        g.font = '600 ' + hs + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
         g.fillText('@' + (owner.handle || '') + ' 的互动拼图', pad, top);
         g.fillStyle = theme.dark ? 'rgba(245,239,224,.6)' : 'rgba(43,36,23,.55)';
-        g.font = '500 ' + Math.max(11, Math.round(hs * 0.54)) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        g.font = '500 ' + Math.max(11, Math.round(hs * 0.54)) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
         g.fillText('按互动分从高到低', pad, top + hs + Math.max(3, hs * 0.14));
         g.textAlign = 'right';
         g.textBaseline = 'top';
         g.fillStyle = theme.accent;
-        g.font = '600 ' + Math.max(13, Math.round(hs * 0.72)) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+        g.font = '600 ' + Math.max(13, Math.round(hs * 0.72)) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
         g.fillText(items.length + ' 人', w - pad, top + hs * 0.22);
         top += Math.round(hs * 2.2);
       }
@@ -3696,7 +4007,7 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
           g.strokeStyle = '#fff7e2';
           g.stroke();
           g.fillStyle = '#3a2606';
-          g.font = '700 ' + (br * 1.2).toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+          g.font = '700 ' + (br * 1.2).toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
           g.textAlign = 'center';
           g.textBaseline = 'middle';
           g.fillText(String(rank), bx, by + br * 0.06);
@@ -3709,12 +4020,12 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
           g.textBaseline = 'top';
           let ty = cy + rad + Math.max(3, cw * 0.06);
           g.fillStyle = theme.dark ? '#f5efe0' : '#2b2417';
-          g.font = '600 ' + fsName.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+          g.font = '600 ' + fsName.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
           g.fillText(this._fitName(p.name || p.handle || '', maxW, fsName), cx, ty);
           if (showCounts) {
             ty += fsName * 1.18;
             g.fillStyle = theme.accent;
-            g.font = '600 ' + fsScore.toFixed(1) + 'px "PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+            g.font = '600 ' + fsScore.toFixed(1) + 'px "Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
             g.fillText(this._fmtScore(p.value) + ' 分', cx, ty);
           }
           g.restore();
@@ -3747,15 +4058,16 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
       const totalN = items.length;
       const shown = items.slice(0, 24);
       const m = Math.round(clamp(w * 0.04, 20, 44));
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       c.textAlign = 'left'; c.textBaseline = 'alphabetic';
       c.fillStyle = theme.ink;
-      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.font = '700 ' + Math.round(clamp(w * 0.033, 23, 36)) + 'px ' + FD;
       c.fillText('互动漏斗', m, m + 28);
       c.fillStyle = subCol; c.font = '500 13px ' + F;
       c.fillText('倒三角统计图 · 条宽按名次收窄 × 互动分占比 · 展示前 ' + shown.length + (totalN > shown.length ? ' / 共 ' + totalN + ' 人' : ' 人'), m, m + 51);
@@ -3860,15 +4172,16 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
       const totalN = items.length;
       const shown = items.slice(0, 24);
       const m = Math.round(clamp(w * 0.04, 20, 44));
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       c.textAlign = 'left'; c.textBaseline = 'alphabetic';
       c.fillStyle = theme.ink;
-      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.font = '700 ' + Math.round(clamp(w * 0.033, 23, 36)) + 'px ' + FD;
       c.fillText('互动条形图', m, m + 28);
       c.fillStyle = subCol; c.font = '500 13px ' + F;
       c.fillText('横向堆叠柱状图 · 柱长 = 互动分（我发出 + 对方发来）· 展示前 ' + shown.length + (totalN > shown.length ? ' / 共 ' + totalN + ' 人' : ' 人'), m, m + 51);
@@ -3976,13 +4289,14 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
       const m = Math.round(clamp(w * 0.04, 20, 44));
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       c.textAlign = 'left'; c.textBaseline = 'alphabetic';
       c.fillStyle = theme.ink;
-      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.font = '700 ' + Math.round(clamp(w * 0.033, 23, 36)) + 'px ' + FD;
       c.fillText('互动象限', m, m + 28);
       c.fillStyle = subCol; c.font = '500 13px ' + F;
       c.fillText('横轴 = 我发出的分 A · 纵轴 = 对方发来的分 B · 气泡越大互动分越高 · ' + items.length + ' 人', m, m + 51);
@@ -4140,15 +4454,16 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
       const totalN = items.length;
       const shown = items.slice(0, 36);
       const m = Math.round(clamp(w * 0.04, 20, 44));
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       c.textAlign = 'left'; c.textBaseline = 'alphabetic';
       c.fillStyle = theme.ink;
-      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.font = '700 ' + Math.round(clamp(w * 0.033, 23, 36)) + 'px ' + FD;
       c.fillText('互动树图', m, m + 28);
       c.fillStyle = subCol; c.font = '500 13px ' + F;
       c.fillText('面积 = 互动分占比 · 颜色 = 互动方向 · 展示前 ' + shown.length + (totalN > shown.length ? ' / 共 ' + totalN + ' 人' : ' 人'), m, m + 51);
@@ -4225,13 +4540,14 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
       const m = Math.round(clamp(w * 0.04, 20, 44));
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       c.textAlign = 'left'; c.textBaseline = 'alphabetic';
       c.fillStyle = theme.ink;
-      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.font = '700 ' + Math.round(clamp(w * 0.033, 23, 36)) + 'px ' + FD;
       c.fillText('互动榜单', m, m + 28);
       c.fillStyle = subCol; c.font = '500 13px ' + F;
       c.fillText('按 xcircle 互动分排序 · 回复3 / 引用2 / 提及1.5 / 转发1 · ' + items.length + ' 人', m, m + 51);
@@ -4328,9 +4644,10 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       const m = Math.round(clamp(w * 0.04, 20, 44));
       // 左侧信息栏
       const sideW = Math.min(236, Math.max(158, w * 0.21));
@@ -4444,9 +4761,10 @@ body[data-palette="dark"] .stage,body[data-palette="forest"] .stage{background:r
       c.clearRect(0, 0, w, h);
       c.save();
       c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
-      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const F = '"Poppins","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+      const FD = '"Newsreader","Noto Serif SC","STZhongsong","Songti SC",Georgia,serif';
       const items = this.view.slice().sort((a, b) => b.value - a.value);
-      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      const subCol = theme.dark ? 'rgba(245,239,224,.70)' : 'rgba(43,36,23,.68)';
       const m = Math.round(clamp(w * 0.04, 20, 46));
       const owner = this.opts.owner || {};
       c.textAlign = 'left'; c.textBaseline = 'alphabetic';
@@ -5389,7 +5707,7 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
   var refreshBtn = $('refresh'), copyBtn = $('copyImage'), postBtn = $('postX');
   var dataMetaEl = $('dataMeta'), mosaicOptEl = $('mosaicOpt'), mosaicRatioEl = $('mosaicRatio'), mosaicGapEl = $('mosaicGap'), mosaicShapeEl = $('mosaicShape');
   var copyFromEl = $('copyFrom'), copyToEl = $('copyTo'), copyFormatEl = $('copyFormat'), copyHintEl = $('copyHint');
-  var insightsEl = $('insights'), hotPostsEl = $('hotPosts'), hotPostsSubEl = $('hotPostsSub'), compBodyEl = $('compBody'), rhythmBodyEl = $('rhythmBody'), rhythmSubEl = $('rhythmSub');
+  var insightsEl = $('insights'), hotPostsEl = $('hotPosts'), hotPostsSubEl = $('hotPostsSub'), compBodyEl = $('compBody'), rhythmBodyEl = $('rhythmBody'), rhythmSubEl = $('rhythmSub'), hotMissingEl = $('hotMissing');
   var rosterSearchEl = $('rosterSearch');
   var rosterQuery = '';
   var current = null; // { handle, people, profile, scanned, exclude:Set, fetchedAt, partial, fromCache, snapshot }
@@ -6051,15 +6369,43 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
     var people = current ? current.people : [];
     var totalScore = people.reduce(function (sum, p) { return sum + p.score; }, 0);
     var mutualN = people.filter(function (p) { return p.group === 'mutual'; }).length;
+    var oneWay = Math.max(0, people.length - mutualN);
+    var rate = people.length ? Math.round(mutualN / people.length * 100) : 0;
+    var onePct = people.length ? Math.round(oneWay / people.length * 100) : 0;
     var stats = [
-      ['互动人数', fmt(people.length)],
-      ['互动总分', fmt(Math.round(totalScore * 10) / 10)],
-      ['双向好友', fmt(mutualN)],
-      ['单向互动', fmt(Math.max(0, people.length - mutualN))]
+      { k: '互动人数', v: people.length, dec: 0, sub: '当前榜单范围' },
+      { k: '互动总分', v: Math.round(totalScore * 10) / 10, dec: 1, sub: '双向优先口径' },
+      { k: '双向好友', v: mutualN, dec: 0, sub: rate + '% 双向率' },
+      { k: '单向互动', v: oneWay, dec: 0, sub: onePct + '% 占比' }
     ];
-    numsEl.innerHTML = stats.map(function (s, i) {
-      return '<div class="num num-' + i + '"><b>' + s[1] + '</b><i>' + s[0] + '</i></div>';
+    numsEl.innerHTML = stats.map(function (st, i) {
+      return '<div class="num num-' + i + '"><span class="num-k">' + st.k + '</span>' +
+        '<b class="num-v" data-target="' + st.v + '" data-dec="' + st.dec + '">' + (st.dec ? st.v.toFixed(st.dec) : fmt(st.v)) + '</b>' +
+        '<span class="num-sub">' + st.sub + '</span></div>';
     }).join('');
+    animateStatNumbers();
+  }
+  function paintStat(el, v, dec) {
+    if (dec) el.textContent = Number(v).toFixed(dec).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    else el.textContent = Math.round(v).toLocaleString('en-US');
+  }
+  function animateStatNumbers() {
+    if (!numsEl) return;
+    var reduceMotion = false;
+    try { reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    Array.prototype.forEach.call(numsEl.querySelectorAll('.num-v'), function (el) {
+      var target = Number(el.getAttribute('data-target')) || 0;
+      var dec = Number(el.getAttribute('data-dec')) || 0;
+      if (reduceMotion || !window.requestAnimationFrame) { paintStat(el, target, dec); return; }
+      var t0 = performance.now(), dur = 560;
+      function step(ts) {
+        var t = Math.min(1, Math.max(0, (ts - t0) / dur));
+        var e = 1 - Math.pow(1 - t, 3);
+        paintStat(el, target * e, dec);
+        if (t < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    });
   }
 
   function visibleList() {
@@ -6148,9 +6494,9 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
     // 用户没在输入时，自动把越界值夹到 1..n（默认 10）
     if (document.activeElement !== copyFromEl && document.activeElement !== copyToEl) {
       var v = clampCopyInputs();
-      copyHintEl.textContent = '按当前榜单顺序（共 ' + v.n + ' 人）· 第 ' + v.from + '–' + v.to + ' 名';
+      copyHintEl.textContent = '共 ' + v.n + ' 人 · 第 ' + v.from + '–' + v.to + ' 名';
     } else {
-      copyHintEl.textContent = '按当前榜单顺序（共 ' + n + ' 人）· 支持自定义起止名次';
+      copyHintEl.textContent = '共 ' + n + ' 人 · 自定义起止名次';
     }
   }
   function copyRangeHandles() {
@@ -6177,11 +6523,15 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
       if (ok) {
         say('已复制第 ' + r.from + '–' + r.to + ' 名，共 ' + picked.length + ' 个 ' + label + (picked.length > 1 ? '（每行一个）' : ''));
         if (btn) {
-          if (!btn.dataset.label) btn.dataset.label = btn.textContent;
-          btn.textContent = '已复制 ' + picked.length + ' 个 ✓';
+          var lab = btn.querySelector ? btn.querySelector('.btn-label') : null;
+          if (!btn.dataset.label) btn.dataset.label = lab ? lab.textContent : btn.textContent;
+          if (lab) lab.textContent = '已复制 ' + picked.length + ' 个'; else btn.textContent = '已复制 ' + picked.length + ' 个';
           btn.classList.add('is-ok');
           clearTimeout(copyRangeHandles._t);
-          copyRangeHandles._t = setTimeout(function () { btn.textContent = btn.dataset.label; btn.classList.remove('is-ok'); }, 1800);
+          copyRangeHandles._t = setTimeout(function () {
+            if (lab) lab.textContent = btn.dataset.label; else btn.textContent = btn.dataset.label;
+            btn.classList.remove('is-ok');
+          }, 1800);
         }
       } else {
         say('自动复制失败，已弹出内容供手动复制', true);
@@ -6219,7 +6569,7 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
     var list = rankedPeople();
     if (!list.length) { say('当前榜单为空，抽不了', true); return null; }
     var p = list[Math.floor(Math.random() * list.length)];
-    say('🎲 随机抽中：' + (p.name || p.handle) + ' @' + p.handle + ' · ' + p.score.toFixed(1) + ' 分 · ' + (GROUPS[p.group] || p.group));
+    say('随机抽中：' + (p.name || p.handle) + ' @' + p.handle + ' · ' + p.score.toFixed(1) + ' 分 · ' + (GROUPS[p.group] || p.group));
     try {
       var item = (ball.view || []).filter(function (x) { return x.handle === p.handle; })[0] || (ball.all || []).filter(function (x) { return x.handle === p.handle; })[0];
       if (item && ball.focusItem) ball.focusItem(item.id != null ? item.id : item.handle);
@@ -6249,19 +6599,19 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
     hotPostsEl.innerHTML = shown.map(function (p, i) {
       var url = p.url || ('https://x.com/' + (current.handle || '') + '/status/' + p.id);
       var stats = '<span class="hot-stat is-reply" title="回复数"><b>' + fmt(p.replies) + '</b> 回复</span>';
-      if (p.likes) stats += '<span class="hot-stat" title="点赞">♥ ' + fmt(p.likes) + '</span>';
-      if (p.reposts) stats += '<span class="hot-stat" title="转发">⇄ ' + fmt(p.reposts) + '</span>';
-      if (p.views) stats += '<span class="hot-stat" title="浏览">👁 ' + fmt(p.views) + '</span>';
+      if (p.likes) stats += '<span class="hot-stat" title="点赞"><span class="hs-k">赞</span><b>' + fmt(p.likes) + '</b></span>';
+      if (p.reposts) stats += '<span class="hot-stat" title="转发"><span class="hs-k">转</span><b>' + fmt(p.reposts) + '</b></span>';
+      if (p.views) stats += '<span class="hot-stat" title="浏览"><span class="hs-k">阅</span><b>' + fmt(p.views) + '</b></span>';
       if (p.time) stats += '<span class="hot-date">' + fmtDay(p.time) + '</span>';
-      return '<div class="hot-item">' +
+      return '<div class="hot-item" style="--i:' + i + '">' +
         '<div class="hot-rank' + (i < 3 ? ' is-top' : '') + '">' + (i + 1) + '</div>' +
         '<div class="hot-body">' +
           '<a class="hot-text" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer" title="在 X 打开这条帖子">' + escHtml(p.text || '(无正文)') + '</a>' +
           '<div class="hot-meta">' + stats + '</div>' +
         '</div>' +
         '<div class="hot-actions">' +
-          '<a class="hot-go" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer" title="跳转到这条帖子">去 X 看 ↗</a>' +
-          '<button class="hot-copy" type="button" data-copy="' + escHtml(url) + '" title="复制帖子链接">复制链接</button>' +
+          '<a class="hot-go" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer" title="跳转到这条帖子">去 X 看<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>' +
+          '<button class="hot-copy" type="button" data-copy="' + escHtml(url) + '" title="复制帖子链接"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.4"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/></svg>复制链接</button>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -6334,7 +6684,7 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
     rhythmBodyEl.innerHTML = days.map(function (day, i) {
       var pct = Math.round(day.n / max * 100);
       var showLbl = (i % 3 === 0) || i === 13;
-      return '<div class="rb" title="' + md(day.ms) + '：' + day.n + ' 次互动">' +
+      return '<div class="rb" style="--i:' + i + '" title="' + md(day.ms) + '：' + day.n + ' 次互动">' +
         '<div class="rb-fill' + (day.n > 0 && day.n === max ? ' is-max' : '') + '" style="height:' + (day.n ? Math.max(8, pct) : 3) + '%"></div>' +
         '<span class="rb-lbl">' + (showLbl ? md(day.ms) : '') + '</span></div>';
     }).join('');
@@ -6344,6 +6694,10 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
     if (!insightsEl) return;
     if (!current) { insightsEl.hidden = true; return; }
     insightsEl.hidden = false;
+    var posts = (current.meta && current.meta.topPosts) || [];
+    var hasHot = posts.length > 0;
+    insightsEl.classList.toggle('no-hot', !hasHot);
+    if (hotMissingEl) hotMissingEl.hidden = hasHot;
     renderHotPosts();
     renderComp();
     renderRhythm();
@@ -6385,6 +6739,11 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
         if (v[0] === 'ranking') { prefs.showLabels = true; prefs.showCounts = true; } // 榜单必须有名字与分数，否则只剩无意义的色条
         ball.setLayout(prefs.view);
         showList();
+        if (stageEl) {
+          stageEl.classList.remove('view-enter');
+          void stageEl.offsetWidth;
+          stageEl.classList.add('view-enter');
+        }
         syncUrl();
       });
       viewSeg.appendChild(b);
@@ -6639,6 +6998,10 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
     renderProfile(data.profile);
     renderDataMeta();
     showList();
+    requestAnimationFrame(function () {
+      if (insightsEl) { insightsEl.classList.remove('is-fresh'); void insightsEl.offsetWidth; insightsEl.classList.add('is-fresh'); }
+      if (rosterEl) { rosterEl.classList.remove('is-fresh'); void rosterEl.offsetWidth; rosterEl.classList.add('is-fresh'); }
+    });
     syncUrl();
     document.title = '@' + handle + ' 的互动星球';
   }
@@ -6976,6 +7339,10 @@ var tallResizeTimer = 0; // 每次 load 递增；新加载接管后旧请求的�
   if (rosterSearchEl) rosterSearchEl.addEventListener('input', function () {
     rosterQuery = rosterSearchEl.value.trim().toLowerCase();
     renderRoster(visibleList());
+  });
+  if ($('hotRetry')) $('hotRetry').addEventListener('click', function () {
+    if (loading) return;
+    if (current) load(current.handle, { force: true });
   });
   if (hotPostsEl) hotPostsEl.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('.hot-copy') : null;
