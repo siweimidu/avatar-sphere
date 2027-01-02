@@ -1261,6 +1261,10 @@
       if (this.opts.layoutMode === 'ranking') { this._hideGLLayer(); this._renderRanking(c); return; }
       if (this.opts.layoutMode === 'bubble') { this._hideGLLayer(); this._renderBubble(c); return; }
       if (this.opts.layoutMode === 'recap') { this._hideGLLayer(); this._renderRecap(c); return; }
+      if (this.opts.layoutMode === 'funnel') { this._hideGLLayer(); this._renderFunnel(c); return; }
+      if (this.opts.layoutMode === 'bars') { this._hideGLLayer(); this._renderBars(c); return; }
+      if (this.opts.layoutMode === 'scatter') { this._hideGLLayer(); this._renderScatter(c); return; }
+      if (this.opts.layoutMode === 'treemap') { this._hideGLLayer(); this._renderTreemap(c); return; }
       const r = this.R * this.zoom;
       const q = this.orientation;
       const b = r * 1.42 + 60;
@@ -1912,7 +1916,7 @@
 
     /* ── 交互 ── */
     rotate(dx, dy) {
-      if (this._recording || ['mosaic', 'ranking', 'bubble', 'recap'].indexOf(this.opts.layoutMode) >= 0) return;
+      if (this._recording || ['mosaic', 'ranking', 'bubble', 'recap', 'funnel', 'bars', 'scatter', 'treemap'].indexOf(this.opts.layoutMode) >= 0) return;
       const n = Math.hypot(dx, dy);
       if (!n) return;
       this.orientation = qMul(qAxis(dy / n, dx / n, 0, n), this.orientation);
@@ -1943,7 +1947,7 @@
     }
     setLayout(mode) {
       if (this._recording) return this;
-      this.opts.layoutMode = ['rings', 'mosaic', 'ranking', 'bubble', 'recap'].indexOf(mode) >= 0 ? mode : 'sphere';
+      this.opts.layoutMode = ['rings', 'mosaic', 'ranking', 'bubble', 'recap', 'funnel', 'bars', 'scatter', 'treemap'].indexOf(mode) >= 0 ? mode : 'sphere';
       this.selected = null;
       this.focus = null;
       this.velocity = [0, 0];
@@ -2355,6 +2359,485 @@
       }
       c.beginPath(); c.arc(x, y, rad, 0, TAU);
       c.lineWidth = 1; c.strokeStyle = 'rgba(60,45,25,.12)'; c.stroke();
+      c.restore();
+    }
+
+    /* ── 新增样式：倒三角漏斗 / 堆叠条形 / 互动象限 / 树图（都支持悬停、点击与 PNG 导出） ── */
+    _renderFunnel(c) {
+      const w = this.W, h = this.H, theme = this.theme;
+      c.clearRect(0, 0, w, h);
+      c.save();
+      c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
+      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const items = this.view.slice().sort((a, b) => b.value - a.value);
+      const totalN = items.length;
+      const shown = items.slice(0, 24);
+      const m = Math.round(clamp(w * 0.04, 20, 44));
+      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.fillStyle = theme.ink;
+      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.fillText('互动漏斗', m, m + 28);
+      c.fillStyle = subCol; c.font = '500 13px ' + F;
+      c.fillText('倒三角统计图 · 条宽按名次收窄 × 互动分占比 · 展示前 ' + shown.length + (totalN > shown.length ? ' / 共 ' + totalN + ' 人' : ' 人'), m, m + 51);
+      c.fillStyle = subCol; c.font = '500 12px ' + F;
+      c.fillText(this.opts.scopeInfo || '范围：全部已抓样本 · 分数按 xcircle 权重与 30 天半衰期计算', m, m + 69);
+      if (this.opts.owner && this.opts.owner.handle) {
+        c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 14px ' + F;
+        c.fillText('@' + this.opts.owner.handle, w - m, m + 28);
+      }
+      this.painted = [];
+      const top = m + 98;
+      const footerH = 28;
+      const bottom = h - Math.max(14, m * 0.5) - footerH;
+      const n = shown.length;
+      if (!n) {
+        c.textAlign = 'left'; c.fillStyle = subCol; c.font = '500 15px ' + F;
+        c.fillText('暂无互动数据', m, top + 24);
+        c.restore(); return;
+      }
+      const rowH = Math.min(44, Math.max(26, (bottom - top) / n));
+      const gap = Math.max(4, Math.min(8, rowH * 0.18));
+      const barH = Math.max(20, Math.min(34, rowH - gap));
+      const cx = w / 2;
+      const availW = w - m * 2;
+      const minW = Math.max(170, Math.min(availW * 0.36, 300));
+      const maxW = Math.min(availW, 920);
+      const maxVal = Math.max(0.001, shown[0].value);
+      const shade = (hex, amt) => {
+        const mm = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
+        if (!mm) return hex;
+        const num = parseInt(mm[1], 16);
+        let r = (num >> 16) & 255, g = (num >> 8) & 255, b = num & 255;
+        const to = amt < 0 ? 0 : 255, a = Math.abs(amt);
+        r = Math.round(r + (to - r) * a); g = Math.round(g + (to - g) * a); b = Math.round(b + (to - b) * a);
+        return 'rgb(' + r + ',' + g + ',' + b + ')';
+      };
+      // 漏斗轮廓底影：始终上宽下窄（对称三角形楼梯）
+      c.save(); c.globalAlpha = theme.dark ? 0.07 : 0.045; c.fillStyle = theme.ink;
+      c.beginPath();
+      c.moveTo(cx - maxW / 2, top - gap * 0.4); c.lineTo(cx + maxW / 2, top - gap * 0.4);
+      c.lineTo(cx + minW / 2, bottom + gap * 0.4); c.lineTo(cx - minW / 2, bottom + gap * 0.4);
+      c.closePath(); c.fill(); c.restore();
+      const painted = [];
+      shown.forEach((p, i) => {
+        const yc = top + i * rowH + rowH / 2;
+        // 包络随名次线性收窄（保证任何数据都是倒三角），条宽 = 包络宽度 × 分数占比（高分更接近包络上限）
+        const envW = maxW - (maxW - minW) * (n > 1 ? i / (n - 1) : 0);
+        const ratio = Math.max(0, Math.min(1, p.value / maxVal));
+        const bw = Math.max(barH, minW + (envW - minW) * Math.pow(ratio, 0.72));
+        const x0 = cx - bw / 2;
+        const gcol = (this.groupColor && this.groupColor.get(p.group)) || theme.accent;
+        const grad = c.createLinearGradient(x0, 0, x0 + bw, 0);
+        grad.addColorStop(0, gcol);
+        grad.addColorStop(1, shade(gcol, -0.24));
+        c.save();
+        c.shadowColor = 'rgba(' + (theme.dark ? '0,0,0' : '60,45,25') + ',.18)';
+        c.shadowBlur = 8; c.shadowOffsetY = 2;
+        c.fillStyle = grad;
+        c.beginPath();
+        if (c.roundRect) c.roundRect(x0, yc - barH / 2, bw, barH, barH / 2); else c.rect(x0, yc - barH / 2, bw, barH);
+        c.fill();
+        c.restore();
+        c.save(); c.globalAlpha = 0.26; c.strokeStyle = '#fff'; c.lineWidth = 1;
+        c.beginPath();
+        if (c.roundRect) c.roundRect(x0 + 1, yc - barH / 2 + 1, bw - 2, barH - 2, (barH - 2) / 2); else c.rect(x0 + 1, yc - barH / 2 + 1, bw - 2, barH - 2);
+        c.stroke(); c.restore();
+        c.save();
+        c.shadowColor = 'rgba(0,0,0,.30)'; c.shadowBlur = 4; c.shadowOffsetY = 1;
+        c.fillStyle = '#fff';
+        const fRank = Math.max(10, Math.min(14, barH * 0.42));
+        c.textBaseline = 'middle'; c.textAlign = 'left';
+        c.font = '700 ' + fRank + 'px ' + F;
+        c.fillText(String(i + 1).padStart(2, '0'), x0 + 10, yc + 1);
+        const avD = Math.max(18, Math.min(26, barH - 6));
+        const avX = x0 + 10 + fRank * 1.65 + 6 + avD / 2;
+        this._paintAvatar(c, p, avX, yc, avD / 2, 'rgba(255,255,255,.88)');
+        painted.push({ p: p, px: avX, py: yc, radius: avD / 2 + 2, z: 1, edge: 1, dx: 1, dy: 1, sh: 0 });
+        const nameX = avX + avD / 2 + 8;
+        const fName = Math.max(11, Math.min(14, barH * 0.42));
+        c.font = '700 ' + Math.max(11, Math.min(13, barH * 0.40)) + 'px ' + F;
+        const scoreTxt = this._fmtScore(p.value) + ' 分';
+        const sw = c.measureText(scoreTxt).width;
+        c.textAlign = 'right';
+        c.fillText(scoreTxt, x0 + bw - 12, yc + 1);
+        c.textAlign = 'left';
+        c.font = '600 ' + fName + 'px ' + F;
+        c.fillText(this._fitName(p.name || p.handle, Math.max(20, x0 + bw - 12 - sw - 10 - nameX), fName), nameX, yc + 1);
+        c.restore();
+      });
+      this.painted = painted;
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.fillStyle = subCol; c.font = '500 11px ' + F;
+      const foot = totalN > shown.length
+        ? '展示前 ' + shown.length + ' 名（共 ' + totalN + ' 人）· 上方切「50 人 / 全部」可载入更多 · 越往下越窄'
+        : '共 ' + totalN + ' 人 · 漏斗越往下越窄，条宽同时反映互动分 · 双向优先（单向互动 ×0.5）';
+      c.fillText(foot, m, h - Math.max(12, Math.round(m * 0.32)));
+      c.restore();
+    }
+
+    _renderBars(c) {
+      const w = this.W, h = this.H, theme = this.theme;
+      c.clearRect(0, 0, w, h);
+      c.save();
+      c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
+      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const items = this.view.slice().sort((a, b) => b.value - a.value);
+      const totalN = items.length;
+      const shown = items.slice(0, 24);
+      const m = Math.round(clamp(w * 0.04, 20, 44));
+      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.fillStyle = theme.ink;
+      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.fillText('互动条形图', m, m + 28);
+      c.fillStyle = subCol; c.font = '500 13px ' + F;
+      c.fillText('横向堆叠柱状图 · 柱长 = 互动分（我发出 + 对方发来）· 展示前 ' + shown.length + (totalN > shown.length ? ' / 共 ' + totalN + ' 人' : ' 人'), m, m + 51);
+      c.fillStyle = subCol; c.font = '500 12px ' + F;
+      c.fillText(this.opts.scopeInfo || '范围：全部已抓样本 · 双向优先（单向互动 ×0.5）', m, m + 69);
+      if (this.opts.owner && this.opts.owner.handle) {
+        c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 14px ' + F;
+        c.fillText('@' + this.opts.owner.handle, w - m, m + 28);
+      }
+      this.painted = [];
+      const top = m + 98;
+      const footerH = 28;
+      const bottom = h - Math.max(14, m * 0.5) - footerH;
+      const n = shown.length;
+      if (!n) { c.textAlign = 'left'; c.fillStyle = subCol; c.font = '500 15px ' + F; c.fillText('暂无互动数据', m, top + 24); c.restore(); return; }
+      const rowH = Math.min(48, Math.max(34, (bottom - top) / n));
+      const rankW = 28;
+      const avD = Math.max(22, Math.min(28, rowH * 0.62));
+      const labelW = Math.min(230, Math.max(116, w * 0.26));
+      const valW = 58;
+      const bx = m + rankW + labelW + 12;
+      const barW = Math.max(60, w - m - valW - bx);
+      const factor = p => (this.opts.mutualFirst && p.group !== 'mutual') ? 0.5 : 1;
+      const eff = p => {
+        const a0 = (p.raw && p.raw.sent) || 0, b0 = (p.raw && p.raw.received) || 0;
+        const f = factor(p);
+        if (!a0 && !b0) return { a: (p.value || 0) * f, b: 0, total: (p.value || 0) * f };
+        return { a: a0 * f, b: b0 * f, total: (a0 + b0) * f };
+      };
+      const effs = shown.map(eff);
+      const maxTotal = Math.max(0.001, ...effs.map(e => e.total));
+      // 网格线与刻度
+      c.lineWidth = 1;
+      for (let k = 0; k <= 4; k++) {
+        const gx = bx + barW * k / 4;
+        c.strokeStyle = theme.dark ? 'rgba(245,239,224,.10)' : 'rgba(43,36,23,.08)';
+        c.beginPath(); c.moveTo(gx, top - 4); c.lineTo(gx, bottom + 2); c.stroke();
+        c.fillStyle = subCol; c.font = '500 10px ' + F; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+        c.fillText(this._fmtScore(maxTotal * k / 4), gx, top - 8);
+      }
+      const colA = (this.groupColor && this.groupColor.get('sent')) || theme.accent;
+      const colB = (this.groupColor && this.groupColor.get('received')) || '#3f7f8f';
+      const painted = [];
+      shown.forEach((p, i) => {
+        const yc = top + i * rowH + rowH / 2;
+        // 名次
+        c.textAlign = 'left'; c.textBaseline = 'middle';
+        c.fillStyle = i < 3 ? theme.accent : (theme.dark ? 'rgba(245,239,224,.48)' : 'rgba(43,36,23,.38)');
+        c.font = (i < 3 ? '700 ' : '600 ') + (i < 3 ? 16 : 14) + 'px ' + F;
+        c.fillText(String(i + 1).padStart(2, '0'), m, yc + 1);
+        // 头像
+        const avX = m + rankW + avD / 2;
+        this._paintAvatar(c, p, avX, yc, avD / 2, (this.groupColor && this.groupColor.get(p.group)) || null);
+        painted.push({ p: p, px: avX, py: yc, radius: avD / 2 + 1, z: 1, edge: 1, dx: 1, dy: 1, sh: 0 });
+        // 名字 + @handle
+        const labX = avX + avD / 2 + 8;
+        c.textAlign = 'left'; c.textBaseline = 'middle';
+        c.fillStyle = theme.ink; c.font = '600 13px ' + F;
+        c.fillText(this._fitName(p.name || p.handle, Math.max(30, m + rankW + labelW - labX - 2), 13), labX, yc - 6);
+        c.fillStyle = subCol; c.font = '500 10.5px ' + F;
+        c.fillText(this._fitName('@' + p.handle, Math.max(30, m + rankW + labelW - labX - 2), 10.5), labX, yc + 9);
+        // 轨道 + 堆叠条
+        const bh = Math.min(16, Math.max(10, rowH * 0.36));
+        c.fillStyle = theme.dark ? 'rgba(245,239,224,.07)' : 'rgba(43,36,23,.055)';
+        c.beginPath();
+        if (c.roundRect) c.roundRect(bx, yc - bh / 2, barW, bh, bh / 2); else c.rect(bx, yc - bh / 2, barW, bh);
+        c.fill();
+        const e = effs[i];
+        const totW = e.total > 0 ? Math.max(3, barW * Math.min(1, e.total / maxTotal)) : 0;
+        if (totW > 0) {
+          const wA = e.a + e.b > 0 ? totW * e.a / (e.a + e.b) : totW;
+          const wB = totW - wA;
+          c.save();
+          c.beginPath();
+          if (c.roundRect) c.roundRect(bx, yc - bh / 2, totW, bh, bh / 2); else c.rect(bx, yc - bh / 2, totW, bh);
+          c.clip();
+          c.fillStyle = colA; c.fillRect(bx, yc - bh / 2, wA, bh);
+          c.fillStyle = colB; c.fillRect(bx + wA, yc - bh / 2, wB + 1, bh);
+          // 轻高光
+          c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(bx, yc - bh / 2, totW, bh * 0.42);
+          c.restore();
+        }
+        // 分数
+        c.textAlign = 'right'; c.textBaseline = 'middle';
+        c.fillStyle = theme.ink; c.font = '700 13px ' + F;
+        c.fillText(this._fmtScore(p.value) + ' 分', w - m, yc + 1);
+      });
+      this.painted = painted;
+      // 页脚图例
+      const fy = h - Math.max(12, Math.round(m * 0.32));
+      let fx = m;
+      [['我发出 A', colA], ['对方发来 B', colB]].forEach((it) => {
+        c.fillStyle = it[1]; c.beginPath(); c.arc(fx + 4, fy - 4, 4, 0, TAU); c.fill();
+        c.fillStyle = subCol; c.font = '500 11px ' + F; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+        c.fillText(it[0], fx + 12, fy);
+        fx += 12 + c.measureText(it[0]).width + 14;
+      });
+      c.fillStyle = subCol; c.font = '500 11px ' + F;
+      c.fillText((totalN > shown.length ? '展示前 ' + shown.length + ' / 共 ' + totalN + ' 人' : '共 ' + totalN + ' 人') + ' · 柱长按最高分归一 · 双向优先时单向 ×0.5', fx + 2, fy);
+      c.restore();
+    }
+
+    _renderScatter(c) {
+      const w = this.W, h = this.H, theme = this.theme;
+      c.clearRect(0, 0, w, h);
+      c.save();
+      c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
+      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const items = this.view.slice().sort((a, b) => b.value - a.value);
+      const m = Math.round(clamp(w * 0.04, 20, 44));
+      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.fillStyle = theme.ink;
+      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.fillText('互动象限', m, m + 28);
+      c.fillStyle = subCol; c.font = '500 13px ' + F;
+      c.fillText('横轴 = 我发出的分 A · 纵轴 = 对方发来的分 B · 气泡越大互动分越高 · ' + items.length + ' 人', m, m + 51);
+      c.fillStyle = subCol; c.font = '500 12px ' + F;
+      c.fillText(this.opts.scopeInfo || '范围：全部已抓样本 · 双向优先（单向互动 ×0.5）', m, m + 69);
+      if (this.opts.owner && this.opts.owner.handle) {
+        c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 14px ' + F;
+        c.fillText('@' + this.opts.owner.handle, w - m, m + 28);
+      }
+      this.painted = [];
+      const n = items.length;
+      if (!n) { c.textAlign = 'left'; c.fillStyle = subCol; c.font = '500 15px ' + F; c.fillText('暂无互动数据', m, m + 110); c.restore(); return; }
+      const top = m + 92, left = m + 40, right = w - m - 8;
+      const footerH = 26;
+      const bottom = h - Math.max(12, m * 0.45) - footerH;
+      const pw = Math.max(60, right - left), ph = Math.max(60, bottom - top);
+      const A0 = [], B0 = [];
+      const pts = items.map(p => {
+        let a = (p.raw && p.raw.sent) || 0, b = (p.raw && p.raw.received) || 0;
+        if (!a && !b) { if (p.group === 'sent') a = p.value; else if (p.group === 'received') b = p.value; else { a = p.value / 2; b = p.value / 2; } }
+        A0.push(a); B0.push(b);
+        return { p: p, a: a, b: b };
+      });
+      const niceMax = v => {
+        if (!(v > 0)) return 1;
+        const pw10 = Math.pow(10, Math.floor(Math.log10(v)));
+        const q = v / pw10;
+        return (q <= 1 ? 1 : q <= 2 ? 2 : q <= 5 ? 5 : 10) * pw10;
+      };
+      const maxA = niceMax(Math.max(...A0) * 1.06), maxB = niceMax(Math.max(...B0) * 1.06);
+      const maxScore = Math.max(...items.map(p => p.value || 0), 0.001);
+      // 绘图底
+      c.fillStyle = theme.dark ? 'rgba(245,239,224,.035)' : 'rgba(43,36,23,.028)';
+      c.beginPath();
+      if (c.roundRect) c.roundRect(left, top, pw, ph, 16); else c.rect(left, top, pw, ph);
+      c.fill();
+      // 网格 & 刻度
+      for (let k = 0; k <= 4; k++) {
+        const gx = left + pw * k / 4, gy = bottom - ph * k / 4;
+        c.lineWidth = 1;
+        c.strokeStyle = theme.dark ? 'rgba(245,239,224,.09)' : 'rgba(43,36,23,.075)';
+        c.beginPath(); c.moveTo(gx, top); c.lineTo(gx, bottom); c.stroke();
+        c.beginPath(); c.moveTo(left, gy); c.lineTo(right, gy); c.stroke();
+        c.fillStyle = subCol; c.font = '500 10px ' + F; c.textBaseline = 'alphabetic';
+        c.textAlign = 'center'; c.fillText(this._fmtScore(maxA * k / 4), gx, bottom + 14);
+        c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(this._fmtScore(maxB * k / 4), left - 7, gy);
+      }
+      // 象限分割线（40% 处，代表“较高互动”）
+      const qx = left + pw * 0.42, qy = bottom - ph * 0.42;
+      c.save(); c.setLineDash([5, 5]); c.lineWidth = 1.2; c.strokeStyle = theme.dark ? 'rgba(245,239,224,.26)' : 'rgba(43,36,23,.22)';
+      c.beginPath(); c.moveTo(qx, top); c.lineTo(qx, bottom); c.stroke();
+      c.beginPath(); c.moveTo(left, qy); c.lineTo(right, qy); c.stroke();
+      c.restore();
+      c.font = '700 12px ' + F; c.fillStyle = theme.dark ? 'rgba(245,239,224,.26)' : 'rgba(43,36,23,.24)';
+      c.textAlign = 'right'; c.textBaseline = 'top'; c.fillText('双向奔赴', right - 10, top + 8);
+      c.textAlign = 'left'; c.fillText('对方主动', left + 10, top + 8);
+      c.textBaseline = 'bottom'; c.textAlign = 'right'; c.fillText('我主动', right - 10, bottom - 8);
+      c.textAlign = 'left'; c.fillText('轻互动', left + 10, bottom - 8);
+      // 气泡（小的先画，大的在上）。相同的 A/B 像素坐标加一点确定性抖动，避免完全重叠
+      const hash01 = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; };
+      const bubbleR = p => clamp(7 + 20 * Math.sqrt((p.value || 0) / maxScore), 7, 26);
+      const bubbles = pts.slice().sort((u, v) => (u.p.value || 0) - (v.p.value || 0));
+      const pos = new Map();
+      bubbles.forEach(({ p, a, b }) => {
+        const jx = (hash01(p.handle + '·x') - 0.5) * 13, jy = (hash01(p.handle + '·y') - 0.5) * 13;
+        const x = clamp(left + pw * Math.min(1, a / maxA) + jx, left + 8, right - 8);
+        const y = clamp(bottom - ph * Math.min(1, b / maxB) + jy, top + 8, bottom - 8);
+        const rad = bubbleR(p);
+        pos.set(p, { x: x, y: y, rad: rad });
+        const gcol = (this.groupColor && this.groupColor.get(p.group)) || theme.accent;
+        c.save(); c.globalAlpha = theme.dark ? 0.14 : 0.09; c.fillStyle = gcol;
+        c.beginPath(); c.arc(x, y, rad + 7, 0, TAU); c.fill(); c.restore();
+        c.save(); c.globalAlpha = 0.24; c.fillStyle = gcol;
+        c.beginPath(); c.arc(x, y, rad, 0, TAU); c.fill(); c.restore();
+        c.save(); c.globalAlpha = 0.9; c.lineWidth = 1.8; c.strokeStyle = gcol;
+        c.beginPath(); c.arc(x, y, rad, 0, TAU); c.stroke(); c.restore();
+        this._paintAvatar(c, p, x, y, Math.max(5, rad * 0.68), null);
+        this.painted.push({ p: p, px: x, py: y, radius: rad + 2, z: 1, edge: 1, dx: 1, dy: 1, sh: 0 });
+      });
+      // 前 12 名标签（带简单碰撞避让：下方→上方→更远，避免相同坐标的标签叠在一起）
+      const placed = [];
+      const hit = (a, b) => !(a.x + a.w < b.x || b.x + b.w < a.x || a.y + a.h < b.y || b.y + b.h < a.y);
+      items.slice(0, 12).forEach(p => {
+        const o = pos.get(p); if (!o) return;
+        const txt = this._fitName('@' + p.handle, 96, 11);
+        c.save();
+        c.font = '600 11px ' + F;
+        const tw = Math.min(96, c.measureText(txt).width);
+        const tx = clamp(o.x, left + tw / 2 + 4, right - tw / 2 - 4);
+        const cands = [o.y + o.rad + 10, o.y - o.rad - 8, o.y + o.rad + 23, o.y - o.rad - 21, o.y + 2, o.y + 16];
+        let ty = cands[0];
+        for (const cy of cands) {
+          if (cy - 7 < top + 1 || cy + 7 > bottom - 1) continue;
+          const rc = { x: tx - tw / 2 - 2, y: cy - 7, w: tw + 4, h: 14 };
+          if (!placed.some(r => hit(r, rc))) { ty = cy; break; }
+        }
+        ty = clamp(ty, top + 8, bottom - 8);
+        placed.push({ x: tx - tw / 2 - 2, y: ty - 7, w: tw + 4, h: 14 });
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.lineWidth = 3; c.strokeStyle = theme.dark ? 'rgba(20,20,18,.65)' : 'rgba(250,249,245,.9)';
+        c.strokeText(txt, tx, ty);
+        c.fillStyle = theme.ink; c.fillText(txt, tx, ty);
+        c.restore();
+      });
+      // 页脚图例
+      const fy = h - Math.max(12, Math.round(m * 0.32));
+      let fx = m;
+      [['双向互动', 'mutual'], ['我发出的', 'sent'], ['对方发来的', 'received']].forEach(it => {
+        const gc = (this.groupColor && this.groupColor.get(it[1])) || theme.accent;
+        if (!items.some(p => p.group === it[1])) return;
+        c.fillStyle = gc; c.beginPath(); c.arc(fx + 4, fy - 4, 4, 0, TAU); c.fill();
+        c.fillStyle = subCol; c.font = '500 11px ' + F; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+        c.fillText(it[0], fx + 12, fy);
+        fx += 12 + c.measureText(it[0]).width + 14;
+      });
+      c.fillStyle = subCol; c.font = '500 11px ' + F;
+      c.fillText('仅标注前 12 名 · 越靠右上 = 双向互动越强', fx + 2, fy);
+      c.restore();
+    }
+
+    _squarify(nodes, x, y, w, h) {
+      // 平衡递归切分：按数值累计到约一半切成两组，沿较长边按面积比例分割（相等分数时也会得到匀称网格，不会退化成细条）
+      const out = [];
+      const rec = (arr, rx, ry, rw, rh) => {
+        if (!arr.length || rw <= 0.05 || rh <= 0.05) return;
+        if (arr.length === 1) { out.push({ p: arr[0].p, x: rx, y: ry, w: rw, h: rh }); return; }
+        const val = n => Math.max(0.0001, n.value);
+        const total = arr.reduce((sum, n) => sum + val(n), 0);
+        let acc = 0, cut = 1;
+        for (let i = 0; i < arr.length - 1; i++) {
+          acc += val(arr[i]);
+          cut = i + 1;
+          if (acc >= total * 0.5) break;
+        }
+        cut = Math.max(1, Math.min(arr.length - 1, cut));
+        const first = arr.slice(0, cut), rest = arr.slice(cut);
+        const sum1 = first.reduce((sum, n) => sum + val(n), 0);
+        const frac = Math.max(0.08, Math.min(0.92, sum1 / total));
+        if (rw >= rh) {
+          const w1 = rw * frac;
+          rec(first, rx, ry, w1, rh);
+          rec(rest, rx + w1, ry, rw - w1, rh);
+        } else {
+          const h1 = rh * frac;
+          rec(first, rx, ry, rw, h1);
+          rec(rest, rx, ry + h1, rw, rh - h1);
+        }
+      };
+      rec(nodes, x, y, w, h);
+      return out;
+    }
+
+    _renderTreemap(c) {
+      const w = this.W, h = this.H, theme = this.theme;
+      c.clearRect(0, 0, w, h);
+      c.save();
+      c.fillStyle = theme.paper; c.fillRect(0, 0, w, h);
+      const F = '"PingFang SC","Microsoft YaHei","Segoe UI",Poppins,sans-serif';
+      const items = this.view.slice().sort((a, b) => b.value - a.value);
+      const totalN = items.length;
+      const shown = items.slice(0, 36);
+      const m = Math.round(clamp(w * 0.04, 20, 44));
+      const subCol = theme.dark ? 'rgba(245,239,224,.58)' : 'rgba(43,36,23,.55)';
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.fillStyle = theme.ink;
+      c.font = '700 ' + Math.round(clamp(w * 0.032, 22, 34)) + 'px ' + F;
+      c.fillText('互动树图', m, m + 28);
+      c.fillStyle = subCol; c.font = '500 13px ' + F;
+      c.fillText('面积 = 互动分占比 · 颜色 = 互动方向 · 展示前 ' + shown.length + (totalN > shown.length ? ' / 共 ' + totalN + ' 人' : ' 人'), m, m + 51);
+      c.fillStyle = subCol; c.font = '500 12px ' + F;
+      c.fillText(this.opts.scopeInfo || '范围：全部已抓样本 · 双向优先（单向互动 ×0.5）', m, m + 69);
+      if (this.opts.owner && this.opts.owner.handle) {
+        c.textAlign = 'right'; c.fillStyle = theme.accent; c.font = '600 14px ' + F;
+        c.fillText('@' + this.opts.owner.handle, w - m, m + 28);
+      }
+      this.painted = [];
+      if (!shown.length) { c.textAlign = 'left'; c.fillStyle = subCol; c.font = '500 15px ' + F; c.fillText('暂无互动数据', m, m + 110); c.restore(); return; }
+      const top = m + 90, bottom = h - Math.max(14, m * 0.5) - 24;
+      const rects = this._squarify(shown.map(p => ({ p: p, value: Math.max(0.001, p.value) })), m, top, w - m * 2, Math.max(80, bottom - top));
+      const painted = [];
+      rects.forEach((r, i) => {
+        const p = r.p;
+        if (!p) return;
+        const x = r.x + 1.5, y = r.y + 1.5, ww = r.w - 3, hh = r.h - 3;
+        if (ww < 3 || hh < 3) return;
+        const gcol = (this.groupColor && this.groupColor.get(p.group)) || theme.accent;
+        const rr = Math.min(10, Math.min(ww, hh) * 0.18);
+        c.save();
+        c.beginPath();
+        if (c.roundRect) c.roundRect(x, y, ww, hh, rr); else c.rect(x, y, ww, hh);
+        c.fillStyle = gcol; c.globalAlpha = theme.dark ? 0.20 : 0.15; c.fill();
+        c.globalAlpha = 1; c.lineWidth = 1; c.strokeStyle = gcol; c.globalAlpha = 0.55; c.stroke();
+        c.restore();
+        c.save();
+        c.beginPath();
+        if (c.roundRect) c.roundRect(x, y, ww, hh, rr); else c.rect(x, y, ww, hh);
+        c.clip();
+        // 左侧色条
+        c.fillStyle = gcol; c.globalAlpha = 0.9; c.fillRect(x, y, Math.min(4, ww * 0.08), hh); c.globalAlpha = 1;
+        // 小编号
+        if (ww >= 40 && hh >= 24) {
+          c.fillStyle = subCol; c.font = '700 10px ' + F; c.textAlign = 'left'; c.textBaseline = 'top';
+          c.fillText('#' + (i + 1), x + 8, y + 6);
+        }
+        const cxPad = x + 10, cyPad = y + (ww >= 40 && hh >= 24 ? 20 : 6);
+        if (ww >= 62 && hh >= 44) {
+          const rad = clamp(Math.min(ww, hh) * 0.20, 10, 22);
+          const ax = x + 12 + rad, ay = y + (hh - (hh > 88 ? 18 : 0)) / 2;
+          this._paintAvatar(c, p, ax, ay, rad, 'rgba(255,255,255,.75)');
+          painted.push({ p: p, px: ax, py: ay, radius: rad + 2, z: 1, edge: 1, dx: 1, dy: 1, sh: 0 });
+          const tx = ax + rad + 8;
+          const maxTextW = Math.max(20, x + ww - tx - 8);
+          c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+          c.fillStyle = theme.ink; c.font = '600 12px ' + F;
+          c.fillText(this._fitName(p.name || p.handle, maxTextW, 12), tx, ay - 2);
+          c.fillStyle = subCol; c.font = '600 11px ' + F;
+          c.fillText(this._fmtScore(p.value) + ' 分', tx, ay + 12);
+          if (maxTextW >= 80) {
+            c.fillStyle = subCol; c.font = '500 10px ' + F;
+            c.fillText(this._fitName('@' + p.handle, maxTextW, 10), tx, ay + 25);
+          }
+        } else if (ww >= 30 && hh >= 30) {
+          const rad = clamp(Math.min(ww, hh) * 0.28, 8, 15);
+          const ax = x + ww / 2, ay = y + hh / 2;
+          this._paintAvatar(c, p, ax, ay, rad, 'rgba(255,255,255,.7)');
+          painted.push({ p: p, px: ax, py: ay, radius: rad + 2, z: 1, edge: 1, dx: 1, dy: 1, sh: 0 });
+        } else {
+          painted.push({ p: p, px: x + ww / 2, py: y + hh / 2, radius: Math.max(3, Math.min(ww, hh) / 2), z: 1, edge: 1, dx: 1, dy: 1, sh: 0 });
+        }
+        c.restore();
+      });
+      this.painted = painted;
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = subCol; c.font = '500 11px ' + F;
+      c.fillText((totalN > shown.length ? '展示前 ' + shown.length + ' / 共 ' + totalN + ' 人' : '共 ' + totalN + ' 人') + ' · 面积越大互动分越高 · 双向优先（单向互动 ×0.5）', m, h - Math.max(12, Math.round(m * 0.32)));
       c.restore();
     }
 
@@ -3082,7 +3565,7 @@
        opts: { size, fps, duration, onProgress } */
     async exportGif(opts = {}) {
       if (this._recording || !this.W || !this.H) return null;
-      if (this.opts.layoutMode === 'mosaic' || this.opts.layoutMode === 'ranking' || this.opts.layoutMode === 'bubble' || this.opts.layoutMode === 'recap') throw new Error('该视图是静态版面，请使用「下载图片」或视频导出');
+      if (['mosaic', 'ranking', 'bubble', 'recap', 'funnel', 'bars', 'scatter', 'treemap'].indexOf(this.opts.layoutMode) >= 0) throw new Error('该视图是静态版面，请使用「下载图片」或视频导出');
       const size = Math.max(160, Math.min(720, Math.round(Number(opts.size) || 480)));
       const fps = Math.max(6, Math.min(30, Math.round(Number(opts.fps) || 15)));
       const duration = Math.max(1, Math.min(30, Number(opts.duration) || 16)); // 默认 16 秒一整圈，与参考成片一致
