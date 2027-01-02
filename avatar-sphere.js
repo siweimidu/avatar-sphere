@@ -135,7 +135,7 @@
     accent: '#c96442',
     far: 0.10,
     near: 1,
-    groups: ['#c96442', '#788c5d', '#8a7bc8', '#b0762e', '#4f7a86', '#9c6b7a'],
+    groups: ['#b0562f', '#6f8f5f', '#9c87f5', '#d9a15f', '#79b0bd', '#c987a0'],
   };
   const DARK = {
     paper: '#262624',
@@ -156,7 +156,7 @@
     accent: '#d97757',
     far: 0.14,
     near: 1,
-    groups: ['#d97757', '#8ca06f', '#a99bf0', '#d9a15f', '#79b0bd', '#c987a0'],
+    groups: ['#e08d6f', '#8ca06f', '#a99bf0', '#d9a15f', '#79b0bd', '#c987a0'],
   };
 
   /* 额外色板：与页面 data-palette 对应 */
@@ -1427,7 +1427,7 @@
       c.globalAlpha = alpha === undefined ? 1 : alpha;
       c.beginPath();
       c.arc(x, y, rad, 0, TAU);
-      c.fillStyle = '#e0aa4b';
+      c.fillStyle = '#d6866a';
       c.shadowColor = 'rgba(90,60,10,.35)';
       c.shadowBlur = rad * 0.6;
       c.shadowOffsetY = rad * 0.16;
@@ -1638,7 +1638,7 @@
         }
         c.beginPath();
         c.arc(px, py, s + (gold ? Math.max(2.5, s * 0.11) : Math.max(1.5, s * 0.05)), 0, TAU);
-        c.fillStyle = gold ? '#e0aa4b' : (this.groupColor.get(p.group) || theme.accent);
+        c.fillStyle = gold ? '#d6866a' : (this.groupColor.get(p.group) || theme.accent);
         c.fill();
         c.shadowColor = 'transparent';
         c.shadowBlur = 0;
@@ -2287,7 +2287,7 @@
         const gold = !!(ranks && rank >= 1 && rank <= 3);
         g.save();
         g.lineWidth = Math.max(1.5, cw * 0.032);
-        g.strokeStyle = gold ? '#e0aa4b' : (this.groupColor.get(p.group) || theme.accent);
+        g.strokeStyle = gold ? '#d6866a' : (this.groupColor.get(p.group) || theme.accent);
         if (shape === 'circle') { g.beginPath(); g.arc(cx, cy, Math.max(1, rad - g.lineWidth / 2), 0, TAU); }
         else {
           const lw = g.lineWidth;
@@ -2311,7 +2311,7 @@
           g.save();
           g.beginPath();
           g.arc(bx, by, br, 0, TAU);
-          g.fillStyle = '#e0aa4b';
+          g.fillStyle = '#d6866a';
           g.shadowColor = 'rgba(90,60,10,.3)';
           g.shadowBlur = br * 0.5;
           g.shadowOffsetY = br * 0.14;
@@ -2539,7 +2539,7 @@
         c.fillText(this._fmtScore(maxTotal * k / 4), gx, top - 8);
       }
       const colA = (this.groupColor && this.groupColor.get('sent')) || theme.accent;
-      const colB = (this.groupColor && this.groupColor.get('received')) || '#3f7f8f';
+      const colB = (this.groupColor && this.groupColor.get('received')) || '#9c87f5';
       const painted = [];
       shown.forEach((p, i) => {
         const yc = top + i * rowH + rowH / 2;
@@ -3120,8 +3120,8 @@
       const heroY = cardY + cardH * 0.265;
       // 冠军背光
       const halo = c.createRadialGradient(cx, heroY, heroR * 0.6, cx, heroY, heroR * 1.9);
-      halo.addColorStop(0, theme.dark ? 'rgba(224,170,75,.22)' : 'rgba(224,170,75,.20)');
-      halo.addColorStop(1, 'rgba(224,170,75,0)');
+      halo.addColorStop(0, theme.dark ? 'rgba(214,134,106,.22)' : 'rgba(214,134,106,.20)');
+      halo.addColorStop(1, 'rgba(214,134,106,0)');
       c.fillStyle = halo; c.beginPath(); c.arc(cx, heroY, heroR * 1.9, 0, TAU); c.fill();
       this._paintAvatar(c, champ, cx, heroY, heroR, (this.groupColor && this.groupColor.get(champ.group)) || theme.accent);
       if (this.opts.showRank !== false) this._drawRankBadge(c, cx + heroR * 0.72, heroY - heroR * 0.72, Math.max(11, heroR * 0.26), 1, 1);
